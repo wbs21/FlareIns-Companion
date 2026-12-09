@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build and packaging output
+.build/
+dist/
+*.zip
+*.js.map
+
+# Local and generated state
+.DS_Store
+data.json
+flareins.log
+*.log
+
+# The Obsidian release bundle must be committed.
+!main.js
