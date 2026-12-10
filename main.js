@@ -1,6 +1,6 @@
 /*!
 FlareIns Companion
-Version 0.8.9
+Version 0.8.10
 
 MIT License
 
@@ -5500,7 +5500,7 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
     this.renderStatus(new import_obsidian.Setting(containerEl).setName("Status").setDesc(this.plugin.lanStatus()));
   }
   refreshSettings() {
-    if (typeof this.update === "function") this.update();
+    if ((0, import_obsidian.requireApiVersion)("1.13.0")) this.update();
     else this.renderLegacy();
   }
   renderPairing(setting) {

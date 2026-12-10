@@ -1,4 +1,4 @@
-import { Notice, PluginSettingTab, Setting } from "obsidian";
+import { Notice, PluginSettingTab, Setting, requireApiVersion } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
 import type FlareInsPlugin from "../main.js";
 
@@ -202,7 +202,7 @@ export class FlareInsSettingTab extends PluginSettingTab {
   }
 
   private refreshSettings(): void {
-    if (typeof this.update === "function") this.update();
+    if (requireApiVersion("1.13.0")) this.update();
     else this.renderLegacy();
   }
 
