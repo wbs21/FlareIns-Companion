@@ -7,6 +7,10 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import {
+  clearTimeout as clearNodeTimeout,
+  setTimeout as setNodeTimeout,
+} from "node:timers";
+import {
   CAPABILITY_AAD,
   CAPABILITY_ATTACHMENTS,
   CAPABILITY_BIDIRECTIONAL,
@@ -168,14 +172,14 @@ await server.start();
 
 const discovered = await new Promise<{ name: string; port: number }>((resolve, reject) => {
   const socket = dgram.createSocket("udp4");
-  const timer = globalThis.setTimeout(() => {
+  const timer = setNodeTimeout(() => {
     socket.close();
     reject(new Error("discovery timeout"));
   }, 2000);
   socket.on("message", (message) => {
     const payload = JSON.parse(message.toString("utf8")) as { name?: string };
     if (payload.name !== "FlareIns on E2E Studio") return;
-    globalThis.clearTimeout(timer);
+    clearNodeTimeout(timer);
     socket.close();
     resolve(payload as { name: string; port: number });
   });
@@ -236,13 +240,13 @@ async function openClient(capabilities: string[]) {
 try {
   await new Promise<void>((resolve, reject) => {
     const socket = net.createConnection({ host: "127.0.0.1", port });
-    const timer = globalThis.setTimeout(() => {
+    const timer = setNodeTimeout(() => {
       socket.destroy();
       reject(new Error("wrong-code connection was not closed"));
     }, 2000);
     socket.on("error", () => {});
     socket.on("close", () => {
-      globalThis.clearTimeout(timer);
+      clearNodeTimeout(timer);
       resolve();
     });
     socket.on("connect", () => {
@@ -359,7 +363,7 @@ try {
   replaySocket.write(pingFrame);
   await Promise.race([
     replayClosed,
-    new Promise((_, reject) => globalThis.setTimeout(
+    new Promise((_, reject) => setNodeTimeout(
       () => reject(new Error("replayed frame was accepted")),
       2000,
     )),
@@ -701,7 +705,7 @@ try {
     blocked.on("error", () => {});
     await new Promise<void>((resolve) => blocked.once("close", resolve));
   }
-  await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+  await new Promise((resolve) => setNodeTimeout(resolve, 0));
   assert.equal(serverInternals.sockets.size, 0);
 
   const lingering = net.createConnection({ host: "127.0.0.1", port });
@@ -711,16 +715,16 @@ try {
   });
   const closed = new Promise<void>((resolve) => lingering.once("close", () => resolve()));
   await server.stop();
-  let stopTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopTimer: ReturnType<typeof setNodeTimeout> | undefined;
   try {
     await Promise.race([
       closed,
       new Promise<never>((_, reject) => {
-        stopTimer = globalThis.setTimeout(() => reject(new Error("server stop left a socket open")), 2000);
+        stopTimer = setNodeTimeout(() => reject(new Error("server stop left a socket open")), 2000);
       }),
     ]);
   } finally {
-    if (stopTimer !== undefined) globalThis.clearTimeout(stopTimer);
+    if (stopTimer !== undefined) clearNodeTimeout(stopTimer);
   }
 
   const dynamicServer = new LanServer({
@@ -846,7 +850,7 @@ try {
     }, sessionKey("")));
     await Promise.race([
       legacyClosed,
-      new Promise((_, reject) => globalThis.setTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
+      new Promise((_, reject) => setNodeTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
     ]);
     assert.equal(legacyBytes, 0);
 
@@ -862,16 +866,16 @@ try {
     kidSocket.on("error", () => {});
     await new Promise<void>((resolve) => kidSocket.once("connect", resolve));
     const kidHello = new Promise<Message>((resolve, reject) => {
-      const timer = globalThis.setTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
+      const timer = setNodeTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
       kidSocket.on("data", (chunk) => {
         try {
           const messages = kidDecoder.push(chunk) as Message[];
           if (messages.length > 0) {
-            globalThis.clearTimeout(timer);
+            clearNodeTimeout(timer);
             resolve(messages[0]);
           }
         } catch (error) {
-          globalThis.clearTimeout(timer);
+          clearNodeTimeout(timer);
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       });

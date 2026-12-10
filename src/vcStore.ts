@@ -1,4 +1,4 @@
-import { clearTimer, setTimer } from "./timers.js";
+import { clearTimer, setTimer, type TimerHandle } from "./timers.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { VectorClock } from "./protocol.js";
@@ -12,7 +12,7 @@ interface Stored {
 export class VcStore {
   private state: Stored;
   private readonly file: string;
-  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private saveTimer: TimerHandle | null = null;
   private dirty = false;
 
   constructor(configDir: string) {

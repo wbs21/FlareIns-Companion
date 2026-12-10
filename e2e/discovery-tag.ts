@@ -1,6 +1,10 @@
 import { log } from "./log.js";
 import assert from "node:assert/strict";
 import dgram from "node:dgram";
+import {
+  clearTimeout as clearNodeTimeout,
+  setTimeout as setNodeTimeout,
+} from "node:timers";
 import { codeTag } from "../src/protocol.js";
 import { MdnsAdvertiser } from "../src/mdnsAdvertiser.js";
 import { DiscoveryResponder } from "../src/discovery.js";
@@ -37,12 +41,12 @@ assert.equal(await responder.start(), true);
 try {
   const client = dgram.createSocket("udp4");
   const payload = await new Promise<string>((resolve, reject) => {
-    const timer = globalThis.setTimeout(() => {
+    const timer = setNodeTimeout(() => {
       client.close();
       reject(new Error("discovery response timed out"));
     }, 3000);
     client.once("message", (message) => {
-      globalThis.clearTimeout(timer);
+      clearNodeTimeout(timer);
       resolve(message.toString("utf8"));
     });
     const probe = Buffer.from(

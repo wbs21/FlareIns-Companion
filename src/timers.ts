@@ -1,24 +1,33 @@
-type TimerId = ReturnType<typeof setTimeout>;
+import {
+  clearTimeout as clearNodeTimeout,
+  setTimeout as setNodeTimeout,
+} from "node:timers";
 
-interface TimerHost {
-  setTimeout(handler: () => void, timeout?: number): unknown;
-  clearTimeout(id: unknown): void;
+export interface TimerHandle {
+  clear(): void;
+  unref?(): void;
 }
 
 /**
  * Obsidian plugin code runs in an Electron renderer, where timers must be taken
  * from the owning window so popout windows keep working. Node-based tests have
- * no window, so they fall back to the globals.
+ * no window, so they use Node's timer module as an explicit fallback.
  */
-const host: TimerHost = typeof window === "undefined"
-  ? (globalThis as unknown as TimerHost)
-  : (window as unknown as TimerHost);
+export function setTimer(handler: () => void, timeout: number): TimerHandle {
+  if (typeof window === "undefined") {
+    const id = setNodeTimeout(handler, timeout);
+    return {
+      clear: () => clearNodeTimeout(id),
+      unref: () => id.unref(),
+    };
+  }
 
-export function setTimer(handler: () => void, timeout: number): TimerId {
-  return host.setTimeout(handler, timeout) as TimerId;
+  const id = window.setTimeout(handler, timeout);
+  return {
+    clear: () => window.clearTimeout(id),
+  };
 }
 
-export function clearTimer(id: TimerId | null | undefined): void {
-  if (id === null || id === undefined) return;
-  host.clearTimeout(id);
+export function clearTimer(timer: TimerHandle | null | undefined): void {
+  timer?.clear();
 }

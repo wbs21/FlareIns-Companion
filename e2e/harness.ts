@@ -1,5 +1,6 @@
 import { log } from "./log.js";
 import fs from "node:fs";
+import { setInterval as setNodeInterval } from "node:timers";
 import { LanServer } from "../src/lanServer.js";
 
 /**
@@ -32,4 +33,4 @@ const lan = new LanServer({
 
 await lan.start();
 log("[server] READY files=", lan.fileCount);
-globalThis.setInterval(() => {}, 60_000);
+setNodeInterval(() => {}, 60_000);
