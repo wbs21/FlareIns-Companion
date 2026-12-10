@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,11 +22,11 @@ const server = new LanServer({
     isTrusted: () => true,
     requestApproval: async () => true,
   },
-  onChange: (status) => console.log(`[status] ${status}`),
+  onChange: (status) => log(`[status] ${status}`),
 });
 
 await server.start();
-console.log(JSON.stringify({ vaultRoot, port: server.port }));
+log(JSON.stringify({ vaultRoot, port: server.port }));
 
 const stop = async () => {
   await server.stop();

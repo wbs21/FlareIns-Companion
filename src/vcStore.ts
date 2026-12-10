@@ -1,3 +1,4 @@
+import { clearTimer, setTimer } from "./timers.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { VectorClock } from "./protocol.js";
@@ -11,7 +12,7 @@ interface Stored {
 export class VcStore {
   private state: Stored;
   private readonly file: string;
-  private saveTimer: NodeJS.Timeout | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
 
   constructor(configDir: string) {
@@ -55,7 +56,7 @@ export class VcStore {
   private saveSoon(): void {
     this.dirty = true;
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
+    this.saveTimer = setTimer(() => {
       this.saveTimer = null;
       if (!this.dirty) return;
       this.dirty = false;
@@ -71,7 +72,7 @@ export class VcStore {
   /** Writes any pending causal metadata; called when the LAN server stops. */
   flush(): void {
     if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
+      clearTimer(this.saveTimer);
       this.saveTimer = null;
     }
     if (!this.dirty) return;

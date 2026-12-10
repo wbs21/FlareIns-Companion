@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import fs from "node:fs";
 import { LanServer } from "../src/lanServer.js";
 
@@ -26,9 +27,9 @@ const lan = new LanServer({
     isTrusted: () => true,
     requestApproval: async () => true,
   },
-  onChange: (s) => console.log("[server]", s),
+  onChange: (s) => log("[server]", s),
 });
 
 await lan.start();
-console.log("[server] READY files=", lan.fileCount);
-setInterval(() => {}, 60_000);
+log("[server] READY files=", lan.fileCount);
+globalThis.setInterval(() => {}, 60_000);

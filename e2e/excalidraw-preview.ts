@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -77,7 +78,7 @@ const markdown = `---\nexcalidraw-plugin: parsed\n---\n## Drawing\n\`\`\`compres
 const generator = new ExcalidrawPreviewGenerator(vault);
 const preview = await generator.generate(sourcePath, markdown);
 assert.equal(preview, previewPathFor(sourcePath));
-const svg = fs.readFileSync(path.join(vault, preview!), "utf8");
+const svg = fs.readFileSync(path.join(vault, preview), "utf8");
 assert.match(svg, /<svg/);
 assert.match(svg, /<rect/);
 assert.match(svg, />Preview</);
@@ -86,6 +87,6 @@ assert.match(svg, /rotate\(90 /);
 assert.match(svg, /fill="context-stroke"/);
 
 generator.delete(sourcePath);
-assert.equal(fs.existsSync(path.join(vault, preview!)), false);
+assert.equal(fs.existsSync(path.join(vault, preview)), false);
 fs.rmSync(vault, { recursive: true, force: true });
-console.log("Excalidraw SVG preview checks passed");
+log("Excalidraw SVG preview checks passed");

@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import dgram from "node:dgram";
@@ -167,14 +168,14 @@ await server.start();
 
 const discovered = await new Promise<{ name: string; port: number }>((resolve, reject) => {
   const socket = dgram.createSocket("udp4");
-  const timer = setTimeout(() => {
+  const timer = globalThis.setTimeout(() => {
     socket.close();
     reject(new Error("discovery timeout"));
   }, 2000);
   socket.on("message", (message) => {
     const payload = JSON.parse(message.toString("utf8")) as { name?: string };
     if (payload.name !== "FlareIns on E2E Studio") return;
-    clearTimeout(timer);
+    globalThis.clearTimeout(timer);
     socket.close();
     resolve(payload as { name: string; port: number });
   });
@@ -195,7 +196,7 @@ async function openClient(capabilities: string[]) {
   const queue: Message[] = [];
   const waiters: Array<(message: Message) => void> = [];
   socket.on("data", (chunk) => {
-    for (const raw of decoder.push(chunk as Buffer)) {
+    for (const raw of decoder.push(chunk)) {
       const message = raw as Message;
       const waiter = waiters.shift();
       if (waiter) waiter(message);
@@ -235,13 +236,13 @@ async function openClient(capabilities: string[]) {
 try {
   await new Promise<void>((resolve, reject) => {
     const socket = net.createConnection({ host: "127.0.0.1", port });
-    const timer = setTimeout(() => {
+    const timer = globalThis.setTimeout(() => {
       socket.destroy();
       reject(new Error("wrong-code connection was not closed"));
     }, 2000);
     socket.on("error", () => {});
     socket.on("close", () => {
-      clearTimeout(timer);
+      globalThis.clearTimeout(timer);
       resolve();
     });
     socket.on("connect", () => {
@@ -316,7 +317,7 @@ try {
   replaySocket.on("error", () => {});
   replaySocket.on("data", (chunk) => {
     try {
-      for (const raw of replayDecoder.push(chunk as Buffer)) {
+      for (const raw of replayDecoder.push(chunk)) {
         const message = raw as Message;
         const waiter = replayWaiters.shift();
         if (waiter) waiter(message);
@@ -358,7 +359,7 @@ try {
   replaySocket.write(pingFrame);
   await Promise.race([
     replayClosed,
-    new Promise((_, reject) => setTimeout(
+    new Promise((_, reject) => globalThis.setTimeout(
       () => reject(new Error("replayed frame was accepted")),
       2000,
     )),
@@ -444,9 +445,11 @@ try {
   if (conflict.type !== "fileUploadResult") throw new Error("missing conflict result");
   assert.equal(conflict.accepted, false);
   assert.ok(conflict.conflictPath);
-  assert.match(conflict.conflictPath!, /^journals\/from-mobile-conflict-\d{8}-\d{6}\.json$/);
+  assert.match(conflict.conflictPath, /^journals\/from-mobile-conflict-\d{8}-\d{6}\.json$/);
   assert.equal(fs.readFileSync(path.join(vault, "journals/from-mobile.md"), "utf8"), replacementText);
-  const conflictCopy = JSON.parse(fs.readFileSync(path.join(vault, conflict.conflictPath!), "utf8"));
+  const conflictCopy = JSON.parse(fs.readFileSync(path.join(vault, conflict.conflictPath), "utf8")) as {
+    type?: unknown; sourcePath?: unknown; encoding?: unknown; content?: unknown;
+  };
   assert.equal(conflictCopy.type, "flareins-conflict");
   assert.equal(conflictCopy.sourcePath, "journals/from-mobile.md");
   assert.equal(conflictCopy.encoding, "utf8");
@@ -698,7 +701,7 @@ try {
     blocked.on("error", () => {});
     await new Promise<void>((resolve) => blocked.once("close", resolve));
   }
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
   assert.equal(serverInternals.sockets.size, 0);
 
   const lingering = net.createConnection({ host: "127.0.0.1", port });
@@ -713,11 +716,11 @@ try {
     await Promise.race([
       closed,
       new Promise<never>((_, reject) => {
-        stopTimer = setTimeout(() => reject(new Error("server stop left a socket open")), 2000);
+        stopTimer = globalThis.setTimeout(() => reject(new Error("server stop left a socket open")), 2000);
       }),
     ]);
   } finally {
-    if (stopTimer !== undefined) clearTimeout(stopTimer);
+    if (stopTimer !== undefined) globalThis.clearTimeout(stopTimer);
   }
 
   const dynamicServer = new LanServer({
@@ -765,7 +768,7 @@ try {
     const pairWaiters: Array<(message: Message) => void> = [];
     const pairSocket = net.createConnection({ host: "127.0.0.1", port: pairServer.port });
     pairSocket.on("data", (chunk) => {
-      for (const raw of pairDecoder.push(chunk as Buffer)) {
+      for (const raw of pairDecoder.push(chunk)) {
         const message = raw as Message;
         const waiter = pairWaiters.shift();
         if (waiter) waiter(message);
@@ -843,7 +846,7 @@ try {
     }, sessionKey("")));
     await Promise.race([
       legacyClosed,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
+      new Promise((_, reject) => globalThis.setTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
     ]);
     assert.equal(legacyBytes, 0);
 
@@ -859,17 +862,17 @@ try {
     kidSocket.on("error", () => {});
     await new Promise<void>((resolve) => kidSocket.once("connect", resolve));
     const kidHello = new Promise<Message>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
+      const timer = globalThis.setTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
       kidSocket.on("data", (chunk) => {
         try {
-          const messages = kidDecoder.push(chunk as Buffer) as Message[];
+          const messages = kidDecoder.push(chunk) as Message[];
           if (messages.length > 0) {
-            clearTimeout(timer);
+            globalThis.clearTimeout(timer);
             resolve(messages[0]);
           }
         } catch (error) {
-          clearTimeout(timer);
-          reject(error);
+          globalThis.clearTimeout(timer);
+          reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
     });
@@ -885,7 +888,7 @@ try {
   } finally {
     await emptyCodeServer.stop();
   }
-  console.log("binary sync e2e: OK");
+  log("binary sync e2e: OK");
 } finally {
   await server.stop();
   fs.rmSync(vault, { recursive: true, force: true });

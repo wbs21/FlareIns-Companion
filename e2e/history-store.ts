@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -96,4 +97,4 @@ if (snapshotSymlinkCreated) fs.unlinkSync(path.join(symlinkVault, ".flareins"));
 fs.rmSync(symlinkVault, { recursive: true, force: true });
 fs.rmSync(symlinkTarget, { recursive: true, force: true });
 fs.rmSync(root, { recursive: true, force: true });
-console.log("history store and route checks passed");
+log("history store and route checks passed");

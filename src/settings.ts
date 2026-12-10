@@ -171,7 +171,9 @@ export class FlareInsSettingTab extends PluginSettingTab {
     }
 
     const status = new Setting(containerEl).setName("Status").setDesc(this.plugin.lanStatus());
-    this.removeStatusListener = this.plugin.onStatusChange((value) => status.setDesc(value));
+    this.removeStatusListener = this.plugin.onStatusChange((value) => {
+      status.setDesc(value);
+    });
   }
 
   hide(): void {

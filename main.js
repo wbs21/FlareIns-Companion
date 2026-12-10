@@ -1,6 +1,6 @@
 /*!
 FlareIns Companion
-Version 0.8.7
+Version 0.8.8
 
 MIT License
 
@@ -2363,7 +2363,8 @@ var FrameDecoder = class {
         this.frameBytes = 0;
         this.chunks = [];
       }
-      const target = Math.abs(this.frameLength);
+      const frameLength = this.frameLength;
+      const target = Math.abs(frameLength);
       const needed = target - this.frameBytes;
       const taken = Math.min(needed, chunk.length - offset);
       if (taken <= 0) break;
@@ -2373,7 +2374,7 @@ var FrameDecoder = class {
       if (this.frameBytes < target) break;
       let combined = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks, target);
       let kid;
-      if (this.frameLength < 0) {
+      if (frameLength < 0) {
         const kidLength = combined[0];
         if (kidLength === 0 || combined.length < 1 + kidLength + MIN_FRAME_BYTES) {
           throw new Error("invalid key id frame");
@@ -2473,8 +2474,15 @@ function resolvedDeviceName(input) {
   const base = truncateUtf8(withoutPrefix.trim(), MAX_DNS_LABEL_BYTES - Buffer.byteLength(DEVICE_PREFIX)) || truncateUtf8(sanitizeDeviceName(import_node_os2.default.hostname().split(".")[0]), MAX_DNS_LABEL_BYTES - Buffer.byteLength(DEVICE_PREFIX)) || "Computer";
   return `${DEVICE_PREFIX}${base}`;
 }
+function isUnsafeNameChar(char) {
+  if (char === ".") return true;
+  const code = char.codePointAt(0) ?? 0;
+  return code < 32 || code === 127;
+}
 function sanitizeDeviceName(value) {
-  return value.replace(/[.\u0000-\u001f\u007f]/g, "-").replace(/\s+/g, " ").trim();
+  let cleaned = "";
+  for (const char of value) cleaned += isUnsafeNameChar(char) ? "-" : char;
+  return cleaned.replace(/\s+/g, " ").trim();
 }
 function truncateUtf8(value, maxBytes) {
   let result = "";
@@ -2909,16 +2917,22 @@ function isMissing(error) {
 var MAX_TRANSFER_FILE_BYTES = 64 * 1024 * 1024;
 var CONFLICT_TYPE = "flareins-conflict";
 var CONFLICT_NAME = /-conflict-\d{8}-\d{6}/;
+function isConflictRecord(value) {
+  if (typeof value !== "object" || value === null) return false;
+  return value.type === CONFLICT_TYPE;
+}
 function isConflictCopy(absolute) {
   try {
-    return JSON.parse(import_node_fs2.default.readFileSync(absolute, "utf8")).type === CONFLICT_TYPE;
+    const parsed = JSON.parse(import_node_fs2.default.readFileSync(absolute, "utf8"));
+    return isConflictRecord(parsed);
   } catch {
     return false;
   }
 }
 async function isConflictCopyAsync(absolute) {
   try {
-    return JSON.parse(await import_node_fs2.default.promises.readFile(absolute, "utf8")).type === CONFLICT_TYPE;
+    const parsed = JSON.parse(await import_node_fs2.default.promises.readFile(absolute, "utf8"));
+    return isConflictRecord(parsed);
   } catch {
     return false;
   }
@@ -4116,6 +4130,16 @@ function optionalMetadata(value, maxLength) {
   return typeof value === "string" ? value.slice(0, maxLength) : null;
 }
 
+// src/timers.ts
+var host = typeof window === "undefined" ? globalThis : window;
+function setTimer(handler, timeout) {
+  return host.setTimeout(handler, timeout);
+}
+function clearTimer(id) {
+  if (id === null || id === void 0) return;
+  host.clearTimeout(id);
+}
+
 // src/vcStore.ts
 var import_node_fs4 = require("node:fs");
 var import_node_path4 = require("node:path");
@@ -4155,7 +4179,7 @@ var VcStore = class {
   saveSoon() {
     this.dirty = true;
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
+    this.saveTimer = setTimer(() => {
       this.saveTimer = null;
       if (!this.dirty) return;
       this.dirty = false;
@@ -4170,7 +4194,7 @@ var VcStore = class {
   /** Writes any pending causal metadata; called when the LAN server stops. */
   flush() {
     if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
+      clearTimer(this.saveTimer);
       this.saveTimer = null;
     }
     if (!this.dirty) return;
@@ -4441,11 +4465,11 @@ var LanServer = class {
     }
     if (server?.listening) {
       await new Promise((resolve) => {
-        const timeout = setTimeout(() => {
+        const timeout = setTimer(() => {
           resolve();
         }, 2e3);
         server.close(() => {
-          clearTimeout(timeout);
+          clearTimer(timeout);
           resolve();
         });
       });
@@ -4521,7 +4545,7 @@ var LanServer = class {
     const pending = [];
     let pendingBytes = 0;
     let pairingAbort = null;
-    const handshakeDeadline = setTimeout(() => {
+    const handshakeDeadline = setTimer(() => {
       if (!authenticated) socket.destroy();
     }, HANDSHAKE_TIMEOUT_MS);
     handshakeDeadline.unref?.();
@@ -4688,7 +4712,7 @@ var LanServer = class {
               ...serverNonce ? { nonce: serverNonce } : {}
             });
             authenticated = true;
-            clearTimeout(handshakeDeadline);
+            clearTimer(handshakeDeadline);
             decoder.setMaxFrameBytes(MAX_FRAME_BYTES);
             this.rateLimiter.recordSuccess(remoteKey);
             supportsAttachments = message.capabilities?.includes(CAPABILITY_ATTACHMENTS) ?? false;
@@ -4761,7 +4785,7 @@ var LanServer = class {
       });
     });
     socket.on("close", () => {
-      clearTimeout(handshakeDeadline);
+      clearTimer(handshakeDeadline);
       pairingAbort?.abort();
       pairingAbort = null;
       decoder.reset();
@@ -5422,7 +5446,9 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
       }
     }
     const status = new import_obsidian.Setting(containerEl).setName("Status").setDesc(this.plugin.lanStatus());
-    this.removeStatusListener = this.plugin.onStatusChange((value) => status.setDesc(value));
+    this.removeStatusListener = this.plugin.onStatusChange((value) => {
+      status.setDesc(value);
+    });
   }
   hide() {
     this.removeStatusListener?.();
@@ -5817,8 +5843,17 @@ function finite(value, fallback = 0) {
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
+function stripInvalidXmlChars(value) {
+  let cleaned = "";
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    const isAllowedControl = code === 9 || code === 10 || code === 13;
+    if (code >= 32 || isAllowedControl) cleaned += char;
+  }
+  return cleaned;
+}
 function escapeXml(value) {
-  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return stripInvalidXmlChars(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
 // main.ts
@@ -5828,10 +5863,10 @@ var MAX_LOG_BYTES = 512 * 1024;
 function generatePairingCode() {
   return `qr-${(0, import_node_crypto5.randomBytes)(18).toString("base64url")}`;
 }
-function createPairingUrl(host, port, name, code) {
+function createPairingUrl(host2, port, name, code) {
   const query = new URLSearchParams({
     v: "1",
-    host,
+    host: host2,
     port: String(port),
     name,
     code
@@ -5871,10 +5906,10 @@ var PairingApprovalModal = class extends import_obsidian2.Modal {
   }
 };
 var PairingQrModal = class extends import_obsidian2.Modal {
-  constructor(app, url, host, port, device, onClosed) {
+  constructor(app, url, host2, port, device, onClosed) {
     super(app);
     this.url = url;
-    this.host = host;
+    this.host = host2;
     this.port = port;
     this.device = device;
     this.onClosed = onClosed;
@@ -5953,7 +5988,13 @@ var FlareInsPlugin = class extends import_obsidian2.Plugin {
     try {
       const base = this.vaultRoot();
       if (base) {
-        const logPath = (0, import_node_path7.join)(base, ".obsidian/plugins/flareins-companion/flareins.log");
+        const logPath = (0, import_node_path7.join)(
+          base,
+          this.app.vault.configDir,
+          "plugins",
+          "flareins-companion",
+          "flareins.log"
+        );
         try {
           if ((0, import_node_fs6.statSync)(logPath).size > MAX_LOG_BYTES) {
             const previous = `${logPath}.1`;
@@ -6075,9 +6116,9 @@ var FlareInsPlugin = class extends import_obsidian2.Plugin {
     }
   }
   async openPairingQrInternal() {
-    const host = selectLanAddress();
-    this.debugLog(`openPairingQr host=${host ?? "none"}`);
-    if (!host) {
+    const host2 = selectLanAddress();
+    this.debugLog(`openPairingQr host=${host2 ?? "none"}`);
+    if (!host2) {
       new import_obsidian2.Notice("FlareIns: no private LAN address found. Check Wi-Fi or Ethernet.");
       return;
     }
@@ -6102,10 +6143,10 @@ var FlareInsPlugin = class extends import_obsidian2.Plugin {
       return;
     }
     const device = resolvedDeviceName(this.settings.deviceName);
-    const url = createPairingUrl(host, port, device, code);
-    this.debugLog(`pairing QR ready host=${host} port=${port} device=${device} codeLength=${code.length}`);
+    const url = createPairingUrl(host2, port, device, code);
+    this.debugLog(`pairing QR ready host=${host2} port=${port} device=${device} codeLength=${code.length}`);
     let modal;
-    modal = new PairingQrModal(this.app, url, host, port, device, () => {
+    modal = new PairingQrModal(this.app, url, host2, port, device, () => {
       if (this.pairingQrModal === modal) {
         this.pairingQrModal = null;
       }
@@ -6207,7 +6248,7 @@ var FlareInsPlugin = class extends import_obsidian2.Plugin {
           }
         }
       }
-      throw lastError ?? new Error("LAN server failed to start");
+      throw lastError instanceof Error ? lastError : new Error(String(lastError ?? "LAN server failed to start"));
     });
   }
   stop() {
@@ -6309,7 +6350,7 @@ var FlareInsPlugin = class extends import_obsidian2.Plugin {
         }
         resolve(false);
       };
-      modal = new PairingApprovalModal(this.app, request, async (approved) => {
+      const decide = async (approved) => {
         signal?.removeEventListener("abort", abort);
         if (this.activePairingModal === modal) this.activePairingModal = null;
         if (this.activePairingSignal === signal) this.activePairingSignal = null;
@@ -6337,6 +6378,9 @@ var FlareInsPlugin = class extends import_obsidian2.Plugin {
           }
         }
         resolve(accepted);
+      };
+      modal = new PairingApprovalModal(this.app, request, (approved) => {
+        void decide(approved);
       });
       this.activePairingModal = modal;
       this.activePairingSignal = signal ?? null;

@@ -144,7 +144,7 @@ export class MdnsAdvertiser {
     const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
     sock.on("error", () => {
       if (this.socket === sock) this.socket = null;
-      try { sock.close(); } catch {}
+      try { sock.close(); } catch { /* ignore */ }
     });
     sock.on("message", (msg) => this.handle(msg, sock));
     this.socket = sock;
@@ -169,7 +169,7 @@ export class MdnsAdvertiser {
   }
 
   stop(): void {
-    try { this.socket?.close(); } catch {}
+    try { this.socket?.close(); } catch { /* ignore */ }
     this.socket = null;
   }
 

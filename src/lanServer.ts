@@ -17,7 +17,6 @@ import {
   MAX_FRAME_BYTES,
   PROTOCOL_VERSION,
   challengeResponse,
-  codeTag,
   frameContext,
   isValidPermanentKey,
   keyId,
@@ -38,6 +37,7 @@ import {
   MAX_RECOVERY_TOTAL_BYTES,
   RecoveryStore,
 } from "./recoveryStore.js";
+import { clearTimer, setTimer } from "./timers.js";
 import { compare, merge, sanitizeVectorClock, VcStore } from "./vcStore.js";
 import { join } from "node:path";
 
@@ -224,11 +224,11 @@ export class LanServer {
     }
     if (server?.listening) {
       await new Promise<void>((resolve) => {
-        const timeout = setTimeout(() => {
+        const timeout = setTimer(() => {
           resolve();
         }, 2_000);
         server.close(() => {
-          clearTimeout(timeout);
+          clearTimer(timeout);
           resolve();
         });
       });
@@ -294,7 +294,7 @@ export class LanServer {
         // to that code for its lifetime (pairing may clear it before the first
         // sync). A connection accepted without a live code never gets a
         // kid-less key, so sessionKey("") can never authenticate.
-        return codeUsable ? { key: connectionKey, secret: initialCode!, kid: "" } : undefined;
+        return codeUsable ? { key: connectionKey, secret: initialCode, kid: "" } : undefined;
       },
     );
     let authenticated = false;
@@ -322,7 +322,7 @@ export class LanServer {
     const pending: Message[] = [];
     let pendingBytes = 0;
     let pairingAbort: AbortController | null = null;
-    const handshakeDeadline = setTimeout(() => {
+    const handshakeDeadline = setTimer(() => {
       if (!authenticated) socket.destroy();
     }, HANDSHAKE_TIMEOUT_MS);
     handshakeDeadline.unref?.();
@@ -472,7 +472,7 @@ export class LanServer {
               socket.end();
               return;
             }
-            const handshakeSecret = handshakeEntry?.secret ?? initialCode!;
+            const handshakeSecret = handshakeEntry?.secret ?? initialCode;
             const expected = challengeResponse(message.challenge, handshakeSecret);
             if (message.version !== PROTOCOL_VERSION) {
               send({ type: "error", detail: "unsupported protocol version" });
@@ -519,7 +519,7 @@ export class LanServer {
               ...(serverNonce ? { nonce: serverNonce } : {}),
             });
             authenticated = true;
-            clearTimeout(handshakeDeadline);
+            clearTimer(handshakeDeadline);
             decoder.setMaxFrameBytes(MAX_FRAME_BYTES);
             this.rateLimiter.recordSuccess(remoteKey);
             supportsAttachments = message.capabilities?.includes(CAPABILITY_ATTACHMENTS) ?? false;
@@ -605,7 +605,7 @@ export class LanServer {
     });
 
     socket.on("close", () => {
-      clearTimeout(handshakeDeadline);
+      clearTimer(handshakeDeadline);
       pairingAbort?.abort();
       pairingAbort = null;
       decoder.reset();
@@ -875,7 +875,7 @@ export class LanServer {
           vc: message.vc, parts: new Map(), receivedBytes: 0,
         });
         if (transfers.size > 16) {
-          const oldest = transfers.keys().next().value as string | undefined;
+          const oldest = transfers.keys().next().value;
           if (oldest !== undefined) {
             const stale = transfers.get(oldest);
             if (stale) transferStats.bytes = Math.max(0, transferStats.bytes - stale.receivedBytes);

@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import assert from "node:assert/strict";
 import dgram from "node:dgram";
 import { codeTag } from "../src/protocol.js";
@@ -36,12 +37,12 @@ assert.equal(await responder.start(), true);
 try {
   const client = dgram.createSocket("udp4");
   const payload = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const timer = globalThis.setTimeout(() => {
       client.close();
       reject(new Error("discovery response timed out"));
     }, 3000);
     client.once("message", (message) => {
-      clearTimeout(timer);
+      globalThis.clearTimeout(timer);
       resolve(message.toString("utf8"));
     });
     const probe = Buffer.from(
@@ -60,4 +61,4 @@ try {
   responder.stop();
 }
 
-console.log("discovery tag: derivation, mDNS TXT and UDP response OK");
+log("discovery tag: derivation, mDNS TXT and UDP response OK");

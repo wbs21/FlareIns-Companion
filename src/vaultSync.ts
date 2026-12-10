@@ -20,9 +20,15 @@ export const MAX_TRANSFER_FILE_BYTES = 64 * 1024 * 1024;
 const CONFLICT_TYPE = "flareins-conflict";
 const CONFLICT_NAME = /-conflict-\d{8}-\d{6}/;
 
+function isConflictRecord(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  return (value as { type?: unknown }).type === CONFLICT_TYPE;
+}
+
 function isConflictCopy(absolute: string): boolean {
   try {
-    return JSON.parse(fs.readFileSync(absolute, "utf8")).type === CONFLICT_TYPE;
+    const parsed: unknown = JSON.parse(fs.readFileSync(absolute, "utf8"));
+    return isConflictRecord(parsed);
   } catch {
     return false;
   }
@@ -30,7 +36,8 @@ function isConflictCopy(absolute: string): boolean {
 
 async function isConflictCopyAsync(absolute: string): Promise<boolean> {
   try {
-    return JSON.parse(await fs.promises.readFile(absolute, "utf8")).type === CONFLICT_TYPE;
+    const parsed: unknown = JSON.parse(await fs.promises.readFile(absolute, "utf8"));
+    return isConflictRecord(parsed);
   } catch {
     return false;
   }
@@ -329,7 +336,7 @@ export class VaultSync {
       }
       this.hashCache.delete(abs);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* ignore */ }
       throw error;
     }
   }
@@ -352,7 +359,7 @@ export class VaultSync {
       }
       this.hashCache.delete(abs);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* ignore */ }
       throw error;
     }
   }
@@ -414,7 +421,7 @@ export class VaultSync {
         .sort()
         .reverse();
       for (const stale of candidates.slice(20)) {
-        try { fs.unlinkSync(path.join(absoluteDirectory, stale)); } catch {}
+        try { fs.unlinkSync(path.join(absoluteDirectory, stale)); } catch { /* ignore */ }
       }
     } catch {
       // Retention cleanup must never fail the upload that created the conflict.
@@ -566,7 +573,7 @@ export class VaultSync {
         try {
           assertNoSymbolicLinks(this.root, directory, "sync trash");
           fs.rmSync(directory, { recursive: true, force: true });
-        } catch {}
+        } catch { /* ignore */ }
       }
     } catch {
       // Retention cleanup must never turn a successful file delete into an error.

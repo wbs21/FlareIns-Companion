@@ -175,11 +175,13 @@ export default class FlareInsPlugin extends Plugin {
     try {
       const base = this.vaultRoot();
       if (base) {
-        const logPath = join(base, ".obsidian/plugins/flareins-companion/flareins.log");
+        const logPath = join(
+          base, this.app.vault.configDir, "plugins", "flareins-companion", "flareins.log"
+        );
         try {
           if (statSync(logPath).size > MAX_LOG_BYTES) {
             const previous = `${logPath}.1`;
-            try { rmSync(previous, { force: true }); } catch {}
+            try { rmSync(previous, { force: true }); } catch { /* ignore */ }
             renameSync(logPath, previous);
           }
         } catch {
@@ -457,7 +459,9 @@ export default class FlareInsPlugin extends Plugin {
           }
         }
       }
-      throw lastError ?? new Error("LAN server failed to start");
+      throw lastError instanceof Error
+        ? lastError
+        : new Error(String(lastError ?? "LAN server failed to start"));
     });
   }
 
@@ -577,10 +581,10 @@ export default class FlareInsPlugin extends Plugin {
           this.activePairingModal = null;
           this.activePairingSignal = null;
         }
-        try { modal.close(); } catch {}
+        try { modal.close(); } catch { /* ignore */ }
         resolve(false);
       };
-      modal = new PairingApprovalModal(this.app, request, async (approved) => {
+      const decide = async (approved: boolean): Promise<void> => {
         signal?.removeEventListener("abort", abort);
         if (this.activePairingModal === modal) this.activePairingModal = null;
         if (this.activePairingSignal === signal) this.activePairingSignal = null;
@@ -612,6 +616,9 @@ export default class FlareInsPlugin extends Plugin {
           }
         }
         resolve(accepted);
+      };
+      modal = new PairingApprovalModal(this.app, request, (approved) => {
+        void decide(approved);
       });
       this.activePairingModal = modal;
       this.activePairingSignal = signal ?? null;
@@ -626,7 +633,7 @@ export default class FlareInsPlugin extends Plugin {
     this.activePairingModal = null;
     this.activePairingSignal = null;
     if (!modal) return;
-    try { modal.close(); } catch {}
+    try { modal.close(); } catch { /* ignore */ }
   }
 
   private enqueueLifecycle(operation: () => Promise<void>): Promise<void> {

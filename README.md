@@ -37,7 +37,7 @@ After FlareIns Companion has been accepted into the Obsidian Community directory
 ### Manual installation
 
 1. Close Obsidian.
-2. Create `<your-vault>/.obsidian/plugins/flareins-companion/`.
+2. Create `<your-vault>/<config-folder>/plugins/flareins-companion/`. The configuration folder is `.obsidian` unless you changed Obsidian's configuration folder setting.
 3. Copy `main.js` and `manifest.json` into that folder. If you are using the packaged ZIP, you may also copy `versions.json`.
 4. Reopen Obsidian and enable **FlareIns Companion** under **Community plugins**.
 
@@ -67,9 +67,15 @@ The plugin reads and writes files **only inside the selected Obsidian vault**, i
 - Markdown notes and `attachments/`
 - `.flareins/` metadata, vector-clock state, recovery snapshots, and deletion backups
 - `attachments/excalidraw-previews/` when preview generation is enabled
-- `.obsidian/plugins/flareins-companion/flareins.log` only when **Debug logging** is enabled
+- `<vault.configDir>/plugins/flareins-companion/flareins.log` only when **Debug logging** is enabled
 
 Debug logging is disabled by default. When enabled, the local log may include device names, device IDs, and LAN addresses to help troubleshoot a connection; it is never uploaded by the plugin.
+
+### Why these permissions are needed
+
+- Native filesystem APIs are used for encrypted binary transfers, atomic file replacement, resumable writes, and recovery snapshots. Every synchronization path is resolved against the configured vault root and validated to reject path traversal and symbolic links; the plugin does not browse the rest of the computer.
+- The vault is enumerated only to build the encrypted file index that the paired phone receives. The index is not sent anywhere else.
+- The clipboard is written only when you choose **Copy pairing link** in the pairing dialog.
 
 ## Security
 

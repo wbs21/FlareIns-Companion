@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import assert from "node:assert/strict";
 import {
   FrameDecoder,
@@ -64,4 +65,4 @@ const phone3 = sealFrame({ type: "ping" }, sessionKey(changedCode));
 assert.deepEqual(desktopAfterCodeChange.push(phone3), [{ type: "ping" }]);
 assert.equal(desktopAfterCodeChange.kid, undefined);
 
-console.log("key-id frames: selection, code change and legacy fallback OK");
+log("key-id frames: selection, code change and legacy fallback OK");

@@ -238,7 +238,7 @@ export class RecoveryStore {
     }
     if (duplicate) {
       this.writePathFile(directory, normalized);
-      try { this.ensureMetadata(directory, duplicate, hash); } catch {}
+      try { this.ensureMetadata(directory, duplicate, hash); } catch { /* ignore */ }
       return this.toEntry(directory, duplicate, normalized);
     }
 
@@ -254,9 +254,9 @@ export class RecoveryStore {
       this.writeMetadata(directory, id, device, sourceId, hash);
       this.writePathFile(directory, normalized);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
-      try { fs.unlinkSync(target); } catch {}
-      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* ignore */ }
+      try { fs.unlinkSync(target); } catch { /* ignore */ }
+      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch { /* ignore */ }
       throw error;
     }
     this.trim(directory);
@@ -293,7 +293,7 @@ export class RecoveryStore {
     }
     if (duplicate) {
       await this.writePathFileAsync(directory, normalized);
-      try { await this.ensureMetadataAsync(directory, duplicate, hash); } catch {}
+      try { await this.ensureMetadataAsync(directory, duplicate, hash); } catch { /* ignore */ }
       return await this.toEntryAsync(directory, duplicate, normalized);
     }
 
@@ -309,9 +309,9 @@ export class RecoveryStore {
       await this.writeMetadataAsync(directory, id, device, sourceId, hash);
       await this.writePathFileAsync(directory, normalized);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
-      try { await fs.promises.unlink(target); } catch {}
-      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* ignore */ }
+      try { await fs.promises.unlink(target); } catch { /* ignore */ }
+      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch { /* ignore */ }
       throw error;
     }
     await this.trimAsync(directory);
@@ -344,14 +344,14 @@ export class RecoveryStore {
               await fs.promises.unlink(absolute);
             }
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
       try {
         const remaining = await fs.promises.readdir(directory);
         if (!remaining.some((name) =>
           name.endsWith(".md") && ID_PATTERN.test(name.slice(0, -".md".length))
         )) {
-          try { await fs.promises.unlink(path.join(directory, PATH_FILE)); } catch {}
+          try { await fs.promises.unlink(path.join(directory, PATH_FILE)); } catch { /* ignore */ }
         }
         if ((await fs.promises.readdir(directory)).length === 0) await fs.promises.rmdir(directory);
       } catch {
@@ -386,14 +386,14 @@ export class RecoveryStore {
               fs.unlinkSync(absolute);
             }
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
       try {
         const remaining = fs.readdirSync(directory);
         if (!remaining.some((name) =>
           name.endsWith(".md") && ID_PATTERN.test(name.slice(0, -".md".length))
         )) {
-          try { fs.unlinkSync(path.join(directory, PATH_FILE)); } catch {}
+          try { fs.unlinkSync(path.join(directory, PATH_FILE)); } catch { /* ignore */ }
         }
         if (fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
       } catch {
@@ -430,8 +430,8 @@ export class RecoveryStore {
       .sort((a, b) => this.compareNewestFirst(a, b))
       .slice(MAX_PER_PAGE);
     for (const id of excess) {
-      try { await fs.promises.unlink(path.join(directory, `${id}.md`)); } catch {}
-      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch {}
+      try { await fs.promises.unlink(path.join(directory, `${id}.md`)); } catch { /* ignore */ }
+      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch { /* ignore */ }
     }
   }
 
@@ -448,13 +448,13 @@ export class RecoveryStore {
       if (metadataStat.size <= MAX_METADATA_BYTES) {
         metadata = JSON.parse(await fs.promises.readFile(metadataFile, "utf8")) as Record<string, unknown>;
       }
-    } catch {}
+    } catch { /* ignore */ }
     const declaredHash = typeof metadata.hash === "string" &&
       /^[a-f0-9]{64}$/.test(metadata.hash)
       ? metadata.hash
       : undefined;
     const declaredSize = Number.isSafeInteger(metadata.size) && metadata.size === stat.size
-      ? metadata.size as number
+      ? metadata.size
       : undefined;
     const declaredMtime = typeof metadata.mtimeMs === "number" && metadata.mtimeMs === stat.mtimeMs
       ? metadata.mtimeMs
@@ -490,7 +490,7 @@ export class RecoveryStore {
       await fs.promises.writeFile(temporary, normalized, "utf8");
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* ignore */ }
       throw error;
     }
   }
@@ -521,7 +521,7 @@ export class RecoveryStore {
       );
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* ignore */ }
       throw error;
     }
   }
@@ -534,7 +534,7 @@ export class RecoveryStore {
       if (stat.size <= MAX_METADATA_BYTES) {
         metadata = JSON.parse(await fs.promises.readFile(metadataFile, "utf8")) as Record<string, unknown>;
       }
-    } catch {}
+    } catch { /* ignore */ }
     if (typeof metadata.hash === "string" && /^[a-f0-9]{64}$/.test(metadata.hash)) return;
     await this.writeMetadataAsync(
       directory,
@@ -561,8 +561,8 @@ export class RecoveryStore {
       .sort((a, b) => this.compareNewestFirst(a, b))
       .slice(MAX_PER_PAGE);
     for (const id of excess) {
-      try { fs.unlinkSync(path.join(directory, `${id}.md`)); } catch {}
-      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch {}
+      try { fs.unlinkSync(path.join(directory, `${id}.md`)); } catch { /* ignore */ }
+      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch { /* ignore */ }
     }
   }
 
@@ -579,13 +579,13 @@ export class RecoveryStore {
       if (metadataStat.size <= MAX_METADATA_BYTES) {
         metadata = JSON.parse(fs.readFileSync(metadataFile, "utf8")) as Record<string, unknown>;
       }
-    } catch {}
+    } catch { /* ignore */ }
     const declaredHash = typeof metadata.hash === "string" &&
       /^[a-f0-9]{64}$/.test(metadata.hash)
       ? metadata.hash
       : undefined;
     const declaredSize = Number.isSafeInteger(metadata.size) && metadata.size === stat.size
-      ? metadata.size as number
+      ? metadata.size
       : undefined;
     const declaredMtime = typeof metadata.mtimeMs === "number" && metadata.mtimeMs === stat.mtimeMs
       ? metadata.mtimeMs
@@ -634,7 +634,7 @@ export class RecoveryStore {
       fs.writeFileSync(temporary, normalized, "utf8");
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* ignore */ }
       throw error;
     }
   }
@@ -665,7 +665,7 @@ export class RecoveryStore {
       );
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* ignore */ }
       throw error;
     }
   }
@@ -678,7 +678,7 @@ export class RecoveryStore {
       if (stat.size <= MAX_METADATA_BYTES) {
         metadata = JSON.parse(fs.readFileSync(metadataFile, "utf8")) as Record<string, unknown>;
       }
-    } catch {}
+    } catch { /* ignore */ }
     if (typeof metadata.hash === "string" && /^[a-f0-9]{64}$/.test(metadata.hash)) return;
     this.writeMetadata(
       directory,
