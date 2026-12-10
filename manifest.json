@@ -1,9 +1,9 @@
 {
   "id": "flareins-companion",
   "name": "FlareIns Companion",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "minAppVersion": "1.5.0",
-  "description": "Sync notes and attachments between Obsidian and FlareIns over an encrypted local network. No cloud or account.",
+  "description": "Sync notes and attachments with the FlareIns mobile app over an encrypted local network. No cloud or account required.",
   "author": "FlareIns",
   "isDesktopOnly": true
 }
