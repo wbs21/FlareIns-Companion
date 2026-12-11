@@ -3,11 +3,15 @@ import path from "node:path";
 import { ensureSafeDirectory } from "./pathSafety.js";
 
 const CONFLICT_TYPE = "flareins-conflict";
-const CONFLICT_NAME = /-conflict-\d{8}-\d{6}/;
+
+function isConflictPayload(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  return (value as Record<string, unknown>)["type"] === CONFLICT_TYPE;
+}
 
 export function isConflictCopy(absolute: string): boolean {
   try {
-    return JSON.parse(fs.readFileSync(absolute, "utf8")).type === CONFLICT_TYPE;
+    return isConflictPayload(JSON.parse(fs.readFileSync(absolute, "utf8")));
   } catch {
     return false;
   }
@@ -15,7 +19,7 @@ export function isConflictCopy(absolute: string): boolean {
 
 export async function isConflictCopyAsync(absolute: string): Promise<boolean> {
   try {
-    return JSON.parse(await fs.promises.readFile(absolute, "utf8")).type === CONFLICT_TYPE;
+    return isConflictPayload(JSON.parse(await fs.promises.readFile(absolute, "utf8")));
   } catch {
     return false;
   }
@@ -67,7 +71,7 @@ export class VaultConflictStore {
         .sort()
         .reverse();
       for (const stale of candidates.slice(20)) {
-        try { fs.unlinkSync(path.join(absoluteDirectory, stale)); } catch {}
+        try { fs.unlinkSync(path.join(absoluteDirectory, stale)); } catch { /* Retention is best-effort. */ }
       }
     } catch {
       // Retention cleanup must never fail the upload that created the conflict.

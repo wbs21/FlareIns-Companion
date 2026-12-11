@@ -8,6 +8,7 @@ import {
   replaceFileSync,
 } from "./pathSafety.js";
 import {
+  DEFAULT_CONFIG_DIR,
   isSafeVaultPath,
   isSyncableVaultPath,
   isTextVaultPath,
@@ -36,7 +37,10 @@ export class VaultSync {
   private readonly conflicts: VaultConflictStore;
   private readonly trash: VaultTrashStore;
 
-  constructor(private readonly root: string) {
+  constructor(
+    private readonly root: string,
+    private readonly configDir = DEFAULT_CONFIG_DIR,
+  ) {
     this.conflicts = new VaultConflictStore({
       root: this.root,
       resolve: (relative) => this.resolve(relative),
@@ -72,7 +76,7 @@ export class VaultSync {
           pendingDirectories.push(abs);
         } else {
           const relative = path.relative(this.root, abs).split(path.sep).join("/");
-          if (!isSyncableVaultPath(relative)) continue;
+          if (!isSyncableVaultPath(relative, this.configDir)) continue;
           const binary = !isTextVaultPath(relative);
           if (binary && !includeAttachments) continue;
           if (relative.endsWith(".json") && CONFLICT_NAME.test(relative) && isConflictCopy(abs)) continue;
@@ -120,7 +124,7 @@ export class VaultSync {
           continue;
         }
         const relative = path.relative(this.root, abs).split(path.sep).join("/");
-        if (!isSyncableVaultPath(relative)) continue;
+        if (!isSyncableVaultPath(relative, this.configDir)) continue;
         const binary = !isTextVaultPath(relative);
         if (binary && !includeAttachments) continue;
         if (relative.endsWith(".json") && CONFLICT_NAME.test(relative) && (await isConflictCopyAsync(abs))) continue;
@@ -151,7 +155,7 @@ export class VaultSync {
   ): { content: string; encoding: "utf8" | "base64"; hash: string; mtime: number } | null {
     this.assertWritable(relative);
     const normalized = relative.replace(/\\/g, "/");
-    if (!isSyncableVaultPath(normalized)) return null;
+    if (!isSyncableVaultPath(normalized, this.configDir)) return null;
     if (!includeAttachments && !isTextVaultPath(normalized)) return null;
     const absolute = this.resolve(relative);
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -197,7 +201,7 @@ export class VaultSync {
   ): Promise<{ content: string; encoding: "utf8" | "base64"; hash: string; mtime: number } | null> {
     this.assertWritable(relative);
     const normalized = relative.replace(/\\/g, "/");
-    if (!isSyncableVaultPath(normalized)) return null;
+    if (!isSyncableVaultPath(normalized, this.configDir)) return null;
     if (!includeAttachments && !isTextVaultPath(normalized)) return null;
     const absolute = this.resolve(relative);
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -288,7 +292,7 @@ export class VaultSync {
       }
       this.hashes.delete(abs);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }
@@ -311,7 +315,7 @@ export class VaultSync {
       }
       this.hashes.delete(abs);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }
@@ -354,7 +358,7 @@ export class VaultSync {
       if (!isSafeVaultPath(normalized)) throw new Error("path outside writable sync scope");
       return;
     }
-    if (!isSyncableVaultPath(normalized)) {
+    if (!isSyncableVaultPath(normalized, this.configDir)) {
       throw new Error("path outside writable sync scope");
     }
   }

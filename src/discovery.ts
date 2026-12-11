@@ -68,7 +68,7 @@ export class DiscoveryResponder {
       this.resolveStartup = finish;
       socket.on("error", () => {
         if (this.socket === socket) this.socket = null;
-        try { socket.close(); } catch {}
+        try { socket.close(); } catch { /* Best-effort cleanup. */ }
         finish(false);
       });
       socket.once("listening", () => {
@@ -87,7 +87,7 @@ export class DiscoveryResponder {
   }
 
   stop(): void {
-    try { this.socket?.close(); } catch {}
+    try { this.socket?.close(); } catch { /* Best-effort cleanup. */ }
     this.socket = null;
     this.rateLimiter.clear();
     this.resolveStartup?.(false);

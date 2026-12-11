@@ -5,6 +5,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import {
   CAPABILITY_AAD,
   CAPABILITY_ATTACHMENTS,
@@ -132,16 +133,17 @@ fs.mkdirSync(path.join(vault, "attachments"), { recursive: true });
 fs.mkdirSync(path.join(vault, "journals"), { recursive: true });
 fs.mkdirSync(path.join(vault, "Projects"), { recursive: true });
 fs.mkdirSync(path.join(vault, "Data"), { recursive: true });
-fs.mkdirSync(path.join(vault, ".obsidian"), { recursive: true });
+const configDir = "custom-config";
+fs.mkdirSync(path.join(vault, configDir), { recursive: true });
 fs.writeFileSync(path.join(vault, "journals/2026-11-29.md"), "- hello ^abc123\n");
 fs.writeFileSync(path.join(vault, "attachments/sample.bin"), attachmentBytes);
 fs.writeFileSync(path.join(vault, "Projects/plan.md"), "# Plan\n");
 fs.writeFileSync(path.join(vault, "Data/table.csv"), "a,b\n");
-fs.writeFileSync(path.join(vault, ".obsidian/workspace.json"), "{}");
-assert.equal(isSyncableVaultPath("Projects/plan.md"), true);
-assert.equal(isSyncableVaultPath("Data/table.csv"), true);
-assert.equal(isExcludedVaultPath(".obsidian/workspace.json"), true);
-assert.equal(isExcludedVaultPath("Projects/.trash/old.md"), true);
+fs.writeFileSync(path.join(vault, configDir, "workspace.json"), "{}");
+assert.equal(isSyncableVaultPath("Projects/plan.md", configDir), true);
+assert.equal(isSyncableVaultPath("Data/table.csv", configDir), true);
+assert.equal(isExcludedVaultPath(`${configDir}/workspace.json`, configDir), true);
+assert.equal(isExcludedVaultPath("Projects/.trash/old.md", configDir), true);
 assert.equal(isMarkdownVaultPath("Projects/PLAN.MD"), true);
 assert.equal(isMarkdownVaultPath("Data/table.csv"), false);
 const outside = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-outside-"));
@@ -177,6 +179,7 @@ const server = new LanServer({
   discoveryPort,
   syncCode,
   vaultRoot: vault,
+  configDir,
   deviceName: "E2E Studio",
   pairing: {
     isTrusted: () => true,
@@ -187,14 +190,14 @@ await server.start();
 
 const discovered = await new Promise<{ name: string; port: number }>((resolve, reject) => {
   const socket = dgram.createSocket("udp4");
-  const timer = setTimeout(() => {
+  const timer = scheduleTimeout(() => {
     socket.close();
     reject(new Error("discovery timeout"));
   }, 2000);
   socket.on("message", (message) => {
     const payload = JSON.parse(message.toString("utf8")) as { name?: string };
     if (payload.name !== "FlareIns on E2E Studio") return;
-    clearTimeout(timer);
+    cancelTimeout(timer);
     socket.close();
     resolve(payload as { name: string; port: number });
   });
@@ -255,13 +258,13 @@ async function openClient(capabilities: string[]) {
 try {
   await new Promise<void>((resolve, reject) => {
     const socket = net.createConnection({ host: "127.0.0.1", port });
-    const timer = setTimeout(() => {
+    const timer = scheduleTimeout(() => {
       socket.destroy();
       reject(new Error("wrong-code connection was not closed"));
     }, 2000);
     socket.on("error", () => {});
     socket.on("close", () => {
-      clearTimeout(timer);
+      cancelTimeout(timer);
       resolve();
     });
     socket.on("connect", () => {
@@ -290,7 +293,7 @@ try {
   const csv = list.entries.find((entry) => entry.path === "Data/table.csv");
   assert.ok(csv);
   assert.equal(csv.binary, true);
-  assert.equal(list.entries.some((entry) => entry.path.startsWith(".obsidian/")), false);
+  assert.equal(list.entries.some((entry) => entry.path.startsWith(`${configDir}/`)), false);
   if (symlinkCreated) {
     assert.equal(
       list.entries.some((entry) => entry.path === "attachments/secret-link.md"),
@@ -383,7 +386,7 @@ try {
   replaySocket.write(pingFrame);
   await Promise.race([
     replayClosed,
-    new Promise((_, reject) => setTimeout(
+    new Promise((_, reject) => scheduleTimeout(
       () => reject(new Error("replayed frame was accepted")),
       2000,
     )),
@@ -746,7 +749,7 @@ try {
     blocked.on("error", () => {});
     await new Promise<void>((resolve) => blocked.once("close", resolve));
   }
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => scheduleTimeout(resolve, 0));
   assert.equal(serverInternals.connections.size, 0);
 
   const lingering = net.createConnection({ host: "127.0.0.1", port });
@@ -756,16 +759,16 @@ try {
   });
   const closed = new Promise<void>((resolve) => lingering.once("close", () => resolve()));
   await server.stop();
-  let stopTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopTimer: ReturnType<typeof scheduleTimeout> | undefined;
   try {
     await Promise.race([
       closed,
       new Promise<never>((_, reject) => {
-        stopTimer = setTimeout(() => reject(new Error("server stop left a socket open")), 2000);
+        stopTimer = scheduleTimeout(() => reject(new Error("server stop left a socket open")), 2000);
       }),
     ]);
   } finally {
-    if (stopTimer !== undefined) clearTimeout(stopTimer);
+    if (stopTimer !== undefined) cancelTimeout(stopTimer);
   }
 
   const dynamicServer = new LanServer({
@@ -773,6 +776,7 @@ try {
     discoveryPort: 0,
     syncCode,
     vaultRoot: vault,
+    configDir,
     deviceName: "Dynamic Port E2E",
     pairing: {
       isTrusted: () => true,
@@ -796,6 +800,7 @@ try {
     syncCode: pairingCode,
     currentSyncCode: () => pairingCode,
     vaultRoot: vault,
+    configDir,
     deviceName: "Pairing E2E",
     pairing: {
       isTrusted: () => false,
@@ -867,6 +872,7 @@ try {
     syncCode: "",
     currentSyncCode: () => "",
     vaultRoot: vault,
+    configDir,
     deviceName: "Empty Code E2E",
     pairing: {
       isTrusted: () => false,
@@ -891,7 +897,7 @@ try {
     }, sessionKey("")));
     await Promise.race([
       legacyClosed,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
+      new Promise((_, reject) => scheduleTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
     ]);
     assert.equal(legacyBytes, 0);
 
@@ -907,16 +913,16 @@ try {
     kidSocket.on("error", () => {});
     await new Promise<void>((resolve) => kidSocket.once("connect", resolve));
     const kidHello = new Promise<Message>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
+      const timer = scheduleTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
       kidSocket.on("data", (chunk) => {
         try {
           const messages = kidDecoder.push(chunk as Buffer) as Message[];
           if (messages.length > 0) {
-            clearTimeout(timer);
+            cancelTimeout(timer);
             resolve(messages[0]);
           }
         } catch (error) {
-          clearTimeout(timer);
+          cancelTimeout(timer);
           reject(error);
         }
       });

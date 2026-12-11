@@ -1,5 +1,6 @@
 import net from "node:net";
 import { randomBytes } from "node:crypto";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import {
   CAPABILITY_HISTORY,
   CAPABILITY_ATTACHMENTS,
@@ -139,7 +140,7 @@ export class LanHandshake {
         return codeUsable ? { key: this.connectionKey, secret: initialCode, kid: "" } : undefined;
       },
     );
-    this.handshakeDeadline = setTimeout(() => {
+    this.handshakeDeadline = scheduleTimeout(() => {
       if (!this.authenticated) socket.destroy();
     }, HANDSHAKE_TIMEOUT_MS);
     this.handshakeDeadline.unref?.();
@@ -180,7 +181,7 @@ export class LanHandshake {
   }
 
   close(): void {
-    clearTimeout(this.handshakeDeadline);
+    cancelTimeout(this.handshakeDeadline);
     this.pairingAbort?.abort();
     this.pairingAbort = null;
     this.decoder.reset();
@@ -295,7 +296,7 @@ export class LanHandshake {
       ...(serverNonce ? { nonce: serverNonce } : {}),
     });
     this.authenticated = true;
-    clearTimeout(this.handshakeDeadline);
+    cancelTimeout(this.handshakeDeadline);
     this.decoder.setMaxFrameBytes(MAX_FRAME_BYTES);
     this.options.onRateLimitSuccess();
     this.supportsAttachments = message.capabilities?.includes(CAPABILITY_ATTACHMENTS) ?? false;

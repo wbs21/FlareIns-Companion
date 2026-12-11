@@ -2,7 +2,7 @@ import { t } from "./i18n.js";
 import { formatAmount, localDate, shiftMonth, type AccountRecord } from "./flareData.js";
 import { AccountService } from "./flareServices.js";
 import { ACCOUNT_VIEW_TYPE, FlareView } from "./flareViewBase.js";
-import { AccountModal } from "./flareViewModals.js";
+import { AccountModal, confirmDestructive } from "./flareViewModals.js";
 
 export class FlareAccountView extends FlareView {
   private query = "";
@@ -16,11 +16,11 @@ export class FlareAccountView extends FlareView {
     this.contentEl.empty();
     const service = new AccountService(this.app);
     const records = await service.list();
-    if (!(await this.stillCurrent(seq))) return;
+    if (!this.stillCurrent(seq)) return;
     const monthRecords = records.filter((record) => record.date.startsWith(`${this.month}-`));
     const monthTotal = monthRecords.reduce((sum, record) => sum + record.amountCents, 0);
     const allTotal = records.reduce((sum, record) => sum + record.amountCents, 0);
-    const actions = document.createElement("div");
+    const actions = this.contentEl.createDiv();
     const add = actions.createEl("button", { text: t("account.add"), cls: "flareins-primary" });
     add.onclick = () => new AccountModal(this.app, null, async (input) => {
       await service.add(input);
@@ -31,7 +31,7 @@ export class FlareAccountView extends FlareView {
     const monthBar = this.contentEl.createDiv({ cls: "flareins-monthbar" });
     const previous = monthBar.createEl("button", { text: "‹", cls: "flareins-icon-button" });
     previous.onclick = () => { this.month = shiftMonth(this.month, -1); void this.refresh(); };
-    monthBar.createEl("div", { text: this.month, cls: "flareins-month" });
+    monthBar.createDiv({ text: this.month, cls: "flareins-month" });
     const next = monthBar.createEl("button", { text: "›", cls: "flareins-icon-button" });
     next.onclick = () => { this.month = shiftMonth(this.month, 1); void this.refresh(); };
 
@@ -53,28 +53,28 @@ export class FlareAccountView extends FlareView {
 
   private categoryChart(parent: HTMLElement, records: AccountRecord[]): void {
     const card = this.card(parent);
-    card.createEl("div", { text: t("account.categories"), cls: "flareins-card-title" });
+    card.createDiv({ text: t("account.categories"), cls: "flareins-card-title" });
     const totals = new Map<string, number>();
     for (const record of records) totals.set(record.category, (totals.get(record.category) ?? 0) + record.amountCents);
     const rows = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
     const max = Math.max(1, ...rows.map(([, value]) => value));
     if (rows.length === 0) {
-      card.createEl("div", { text: t("account.noRecordsMonth"), cls: "flareins-meta" });
+      card.createDiv({ text: t("account.noRecordsMonth"), cls: "flareins-meta" });
       return;
     }
     for (const [category, value] of rows) {
       const line = card.createDiv({ cls: "flareins-bar-row" });
-      line.createEl("span", { text: category, cls: "flareins-bar-label" });
+      line.createSpan({ text: category, cls: "flareins-bar-label" });
       const track = line.createDiv({ cls: "flareins-bar-track" });
       const fill = track.createDiv({ cls: "flareins-bar-fill" });
       fill.setCssProps({ width: `${Math.max(4, (value / max) * 100)}%` });
-      line.createEl("span", { text: formatAmount(value), cls: "flareins-bar-value" });
+      line.createSpan({ text: formatAmount(value), cls: "flareins-bar-value" });
     }
   }
 
   private trendChart(parent: HTMLElement, records: AccountRecord[]): void {
     const card = this.card(parent);
-    card.createEl("div", { text: t("account.lastSixMonths"), cls: "flareins-card-title" });
+    card.createDiv({ text: t("account.lastSixMonths"), cls: "flareins-card-title" });
     const months = Array.from({ length: 6 }, (_, index) => shiftMonth(this.month, index - 5));
     const totals = months.map((month) =>
       records.filter((record) => record.date.startsWith(`${month}-`)).reduce((sum, record) => sum + record.amountCents, 0));
@@ -86,7 +86,7 @@ export class FlareAccountView extends FlareView {
       const bar = barWrap.createDiv({ cls: `flareins-trend-bar${month === this.month ? " is-active" : ""}` });
       bar.setCssProps({ height: `${Math.max(3, (totals[index] / max) * 100)}%` });
       bar.title = `${month}: ${formatAmount(totals[index])}`;
-      col.createEl("span", { text: month.slice(5), cls: "flareins-trend-label" });
+      col.createSpan({ text: month.slice(5), cls: "flareins-trend-label" });
     });
   }
 
@@ -96,7 +96,7 @@ export class FlareAccountView extends FlareView {
       this.query = value;
       apply();
     });
-    this.contentEl.createEl("div", { text: t("account.records"), cls: "flareins-section-label flareins-section-label-padded" });
+    this.contentEl.createDiv({ text: t("account.records"), cls: "flareins-section-label flareins-section-label-padded" });
     const list = this.contentEl.createDiv({ cls: "flareins-list" });
     const rows: Array<{ row: HTMLElement; record: AccountRecord }> = [];
     const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
@@ -120,10 +120,10 @@ export class FlareAccountView extends FlareView {
   private accountRow(parent: HTMLElement, record: AccountRecord): HTMLElement {
     const row = this.row(parent);
     const main = row.createDiv({ cls: "flareins-row-main" });
-    main.createEl("div", { text: record.category, cls: "flareins-task-title" });
+    main.createDiv({ text: record.category, cls: "flareins-task-title" });
     const detail = [record.date, record.note].filter(Boolean).join(" · ");
-    if (detail) main.createEl("div", { text: detail, cls: "flareins-meta" });
-    const amount = row.createEl("div", { text: formatAmount(record.amountCents), cls: "flareins-amount" });
+    if (detail) main.createDiv({ text: detail, cls: "flareins-meta" });
+    const amount = row.createDiv({ text: formatAmount(record.amountCents), cls: "flareins-amount" });
     amount.title = t("account.amount");
     const actions = row.createDiv({ cls: "flareins-row-actions" });
     this.action(actions, t("common.edit"), () => new AccountModal(this.app, record, async (input) => {
@@ -131,11 +131,14 @@ export class FlareAccountView extends FlareView {
       await this.refresh();
     }).open());
     this.action(actions, t("common.delete"), () => {
-      if (!window.confirm(t("account.deleteConfirm", { amount: formatAmount(record.amountCents), category: record.category }))) return;
-      void (async () => {
+      void confirmDestructive(
+        this.app,
+        t("account.deleteConfirm", { amount: formatAmount(record.amountCents), category: record.category }),
+      ).then(async (confirmed) => {
+        if (!confirmed) return;
         await new AccountService(this.app).remove(record);
         await this.refresh();
-      })();
+      });
     }, true);
     return row;
   }

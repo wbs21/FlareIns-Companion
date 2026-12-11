@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import { VcStore } from "../src/vcStore.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-vc-store-"));
@@ -15,7 +16,7 @@ const warn = console.warn;
 console.warn = () => {};
 try {
   store.recordLocal("Notes/a.md", "hash-a");
-  await new Promise((resolve) => setTimeout(resolve, 260));
+  await new Promise((resolve) => scheduleTimeout(resolve, 260));
 
   assert.equal(
     fs.existsSync(path.join(configDir, "vc-state.json")),

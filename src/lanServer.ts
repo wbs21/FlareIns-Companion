@@ -1,9 +1,11 @@
 import net from "node:net";
-import { type LanRouteContext, type PairingManager, type PairingRequest } from "./lanHandshake.js";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
+import { type LanRouteContext, type PairingManager } from "./lanHandshake.js";
 import { acceptLanConnection, LanConnectionRegistry } from "./lanConnections.js";
 import { MdnsAdvertiser } from "./mdnsAdvertiser.js";
 import { DiscoveryResponder } from "./discovery.js";
 import { VaultSync } from "./vaultSync.js";
+import { DEFAULT_CONFIG_DIR } from "./vaultPolicy.js";
 import { AuthRateLimiter } from "./rateLimiter.js";
 import { t } from "./i18n.js";
 import { RecoveryStore } from "./recoveryStore.js";
@@ -20,6 +22,8 @@ export interface LanServerOptions {
   /** Read the current discovery code live so changing it never restarts paired links. */
   currentSyncCode?: () => string;
   vaultRoot: string;
+  /** Obsidian's configured vault configuration directory (not always ".obsidian"). */
+  configDir?: string;
   deviceName?: string;
   discoveryPort?: number;
   syncRecoveryHistory?: boolean;
@@ -53,13 +57,14 @@ export class LanServer {
   private actualPort = 0;
 
   constructor(private readonly options: LanServerOptions) {
-    this.sync = new VaultSync(options.vaultRoot);
+    this.sync = new VaultSync(options.vaultRoot, options.configDir);
     this.recovery = new RecoveryStore(options.vaultRoot);
     this.vc = new VcStore(join(options.vaultRoot, ".flareins"));
     this.router = new LanMessageRouter({
       sync: this.sync,
       vc: this.vc,
       recovery: this.recovery,
+      configDir: options.configDir ?? DEFAULT_CONFIG_DIR,
       syncRecoveryHistory: options.syncRecoveryHistory ?? false,
     });
   }
@@ -237,18 +242,18 @@ export class LanServer {
 /** Stops accepting connections and force-closes any socket that ignores destroy. */
 async function closeServer(server: net.Server, onDebug?: (message: string) => void): Promise<void> {
   await new Promise<void>((resolve) => {
-    const timeout = setTimeout(() => {
+    const timeout = scheduleTimeout(() => {
       onDebug?.("timed out waiting for LAN sockets to close; forcing them closed");
       (server as net.Server & { closeAllConnections?: () => void }).closeAllConnections?.();
     }, 2_000);
     try {
       server.close((error) => {
-        clearTimeout(timeout);
+        cancelTimeout(timeout);
         if (error) onDebug?.(`LAN server close failed: ${error.message}`);
         resolve();
       });
     } catch (error) {
-      clearTimeout(timeout);
+      cancelTimeout(timeout);
       onDebug?.(`LAN server close failed: ${String((error as Error).message ?? error)}`);
       resolve();
     }

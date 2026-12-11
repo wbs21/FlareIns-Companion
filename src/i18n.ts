@@ -558,15 +558,8 @@ const dictionaries: Record<string, Record<MessageKey, string>> = {
   fr,
 };
 
-function detectedLanguage(): string {
-  // Obsidian persists its UI language in localStorage. Avoid importing the
-  // runtime API so the same modules can run in Node-based e2e tests.
-  const runtime = globalThis as {
-    localStorage?: { getItem?: (key: string) => string | null };
-    navigator?: { language?: string };
-  };
-  const stored = runtime.localStorage?.getItem?.("language");
-  const raw = (stored || runtime.navigator?.language || "en").toLowerCase();
+function normalizeLanguage(value: string): string {
+  const raw = value.toLowerCase();
   if (raw.startsWith("zh")) {
     return raw.includes("tw") || raw.includes("hk") || raw.includes("hant") ? "zh-TW" : "zh-CN";
   }
@@ -577,8 +570,18 @@ function detectedLanguage(): string {
   return "en";
 }
 
-const language = detectedLanguage();
-const dictionary = dictionaries[language] ?? en;
+function detectedLanguage(): string {
+  return normalizeLanguage(typeof navigator !== "undefined" ? navigator.language : "en");
+}
+
+let language = detectedLanguage();
+let dictionary = dictionaries[language] ?? en;
+
+/** Updates the active dictionary; called by the plugin with Obsidian's UI language. */
+export function setLanguage(value: string): void {
+  language = normalizeLanguage(value);
+  dictionary = dictionaries[language] ?? en;
+}
 
 export function t(key: MessageKey, values?: Record<string, string | number>): string {
   let text = dictionary[key] ?? en[key];

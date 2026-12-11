@@ -79,7 +79,7 @@ export class RecoveryMetadataStore {
       fs.writeFileSync(temporary, normalized, "utf8");
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }
@@ -91,7 +91,7 @@ export class RecoveryMetadataStore {
       await fs.promises.writeFile(temporary, normalized, "utf8");
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }
@@ -122,7 +122,7 @@ export class RecoveryMetadataStore {
       );
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }
@@ -153,7 +153,7 @@ export class RecoveryMetadataStore {
       );
       replaceFileSync(temporary, target);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }

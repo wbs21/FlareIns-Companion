@@ -96,7 +96,7 @@ export class ExcalidrawPreviewGenerator {
       fs.writeFileSync(temporary, svg, "utf8");
       replaceFileSync(temporary, absolute);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
     return previewPath;
@@ -324,9 +324,18 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+function stripControlCharacters(value: string): string {
+  let cleaned = "";
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code <= 0x08 || code === 0x0b || code === 0x0c || (code >= 0x0e && code <= 0x1f)) continue;
+    cleaned += character;
+  }
+  return cleaned;
+}
+
 function escapeXml(value: string): string {
-  return value
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+  return stripControlCharacters(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

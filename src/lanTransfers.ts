@@ -38,7 +38,7 @@ export class ChunkTransferStore {
   start(id: string, transfer: IncomingTransfer): void {
     this.transfers.set(id, transfer);
     if (this.transfers.size <= MAX_ACTIVE_TRANSFERS) return;
-    const oldest = this.transfers.keys().next().value as string | undefined;
+    const oldest = this.transfers.keys().next().value;
     if (oldest === undefined) return;
     const stale = this.transfers.get(oldest);
     if (stale) this.stats.bytes = Math.max(0, this.stats.bytes - stale.receivedBytes);

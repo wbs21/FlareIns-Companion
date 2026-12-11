@@ -101,7 +101,7 @@ export class VaultTrashStore {
         try {
           assertNoSymbolicLinks(this.host.root, directory, "sync trash");
           fs.rmSync(directory, { recursive: true, force: true });
-        } catch {}
+        } catch { /* Best-effort cleanup. */ }
       }
     } catch {
       // Retention cleanup must never turn a successful file delete into an error.

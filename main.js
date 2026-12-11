@@ -2667,10 +2667,8 @@ var dictionaries = {
   es,
   fr
 };
-function detectedLanguage() {
-  const runtime = globalThis;
-  const stored = runtime.localStorage?.getItem?.("language");
-  const raw = (stored || runtime.navigator?.language || "en").toLowerCase();
+function normalizeLanguage(value) {
+  const raw = value.toLowerCase();
   if (raw.startsWith("zh")) {
     return raw.includes("tw") || raw.includes("hk") || raw.includes("hant") ? "zh-TW" : "zh-CN";
   }
@@ -2680,8 +2678,15 @@ function detectedLanguage() {
   if (raw.startsWith("fr")) return "fr";
   return "en";
 }
+function detectedLanguage() {
+  return normalizeLanguage(typeof navigator !== "undefined" ? navigator.language : "en");
+}
 var language = detectedLanguage();
 var dictionary = dictionaries[language] ?? en;
+function setLanguage(value) {
+  language = normalizeLanguage(value);
+  dictionary = dictionaries[language] ?? en;
+}
 function t(key, values) {
   let text = dictionary[key] ?? en[key];
   if (values) {
@@ -2697,16 +2702,17 @@ var import_node_fs = require("node:fs");
 var import_node_path = require("node:path");
 var MAX_LOG_BYTES = 512 * 1024;
 var PluginLog = class {
-  constructor(vaultRoot) {
+  constructor(vaultRoot, configDir, pluginId) {
     this.vaultRoot = vaultRoot;
+    this.configDir = configDir;
+    this.pluginId = pluginId;
   }
   write(message) {
     const line = `${(/* @__PURE__ */ new Date()).toISOString()} ${message}`;
-    console.log(`[FlareIns] ${line}`);
     try {
       const base = this.vaultRoot();
       if (!base) return;
-      const logPath = (0, import_node_path.join)(base, ".obsidian/plugins/flareins-companion/flareins.log");
+      const logPath = (0, import_node_path.join)(base, this.configDir(), "plugins", this.pluginId, "flareins.log");
       try {
         if ((0, import_node_fs.statSync)(logPath).size > MAX_LOG_BYTES) {
           const previous = `${logPath}.1`;
@@ -2727,6 +2733,14 @@ var PluginLog = class {
 
 // src/settings.ts
 var import_obsidian = require("obsidian");
+
+// src/obsidianCompat.ts
+function markDestructive(button) {
+  const modern = button;
+  if (typeof modern.setDestructive === "function") return modern.setDestructive();
+  button.buttonEl.addClass("mod-warning");
+  return button;
+}
 
 // src/settingsSchema.ts
 var DEFAULT_SETTINGS = {
@@ -2752,88 +2766,209 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
     this.host = host;
   }
   removeStatusListener;
+  // Obsidian 1.13+ uses getSettingDefinitions; this override remains the
+  // rendering path for the plugin's 1.7.2 minimum version.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   display() {
-    const { containerEl } = this;
-    const settings = this.host.getSettings();
     this.removeStatusListener?.();
     this.removeStatusListener = void 0;
-    containerEl.empty();
-    new import_obsidian.Setting(containerEl).setName(t("settings.pairPhone")).setDesc(t("settings.pairDesc")).addButton(
-      (button) => button.setButtonText(t("settings.showQr")).setCta().onClick(() => void this.host.openPairingQr())
-    );
-    new import_obsidian.Setting(containerEl).setName(t("settings.deviceName")).setDesc(t("settings.deviceNameDesc")).addText(
-      (text) => text.setPlaceholder(t("settings.hostname")).setValue(settings.deviceName).onChange((value) => {
-        settings.deviceName = value;
-        this.host.scheduleSettingsSave(true);
-      })
-    );
-    new import_obsidian.Setting(containerEl).setName(t("settings.autoStart")).setDesc(t("settings.autoStartDesc")).addToggle(
-      (toggle) => toggle.setValue(settings.autoStart).onChange(async (value) => {
-        settings.autoStart = value;
-        await this.host.saveSettings();
-      })
-    );
-    new import_obsidian.Setting(containerEl).setName(t("settings.history")).setDesc(t("settings.historyDesc")).addToggle(
-      (toggle) => toggle.setValue(settings.syncRecoveryHistory).onChange(async (value) => {
-        settings.syncRecoveryHistory = value;
-        await this.host.saveSettings(true);
-      })
-    );
-    new import_obsidian.Setting(containerEl).setName(t("settings.excalidraw")).setDesc(t("settings.excalidrawDesc")).addToggle(
-      (toggle) => toggle.setValue(settings.generateExcalidrawPreviews).onChange(async (value) => {
-        settings.generateExcalidrawPreviews = value;
-        await this.host.saveSettings();
-        if (value) void this.host.refreshExcalidrawPreviews();
-      })
-    );
+    this.containerEl.empty();
+    this.pairPhoneRow(new import_obsidian.Setting(this.containerEl));
+    this.deviceNameRow(new import_obsidian.Setting(this.containerEl));
+    this.autoStartRow(new import_obsidian.Setting(this.containerEl));
+    this.historyRow(new import_obsidian.Setting(this.containerEl));
+    this.excalidrawRow(new import_obsidian.Setting(this.containerEl));
+    const settings = this.host.getSettings();
     if (settings.pairedDevices.length > 0) {
-      new import_obsidian.Setting(containerEl).setName(t("settings.pairedDevices")).setDesc(t("settings.pairedCount", { count: settings.pairedDevices.length }));
+      new import_obsidian.Setting(this.containerEl).setName(t("settings.pairedDevices")).setDesc(t("settings.pairedCount", { count: settings.pairedDevices.length }));
       for (const device of settings.pairedDevices) {
-        new import_obsidian.Setting(containerEl).setName(device.deviceName).setDesc(device.host).addButton(
-          (button) => button.setButtonText(t("settings.remove")).setWarning().onClick(async () => {
-            const previousDevices = settings.pairedDevices.map((item) => ({ ...item }));
-            const previousBlocked = [...settings.blockedDevices];
-            settings.pairedDevices = settings.pairedDevices.filter((item) => item.clientId !== device.clientId);
-            settings.blockedDevices = [...previousBlocked, device.clientId];
-            try {
-              await this.host.saveSettings(true);
-              this.display();
-            } catch (error) {
-              settings.pairedDevices = previousDevices;
-              settings.blockedDevices = previousBlocked;
-              new import_obsidian.Notice(`FlareIns: failed to save paired devices: ${String(error.message ?? error)}`);
-            }
-          })
-        );
+        this.pairedDeviceRow(new import_obsidian.Setting(this.containerEl), device.clientId);
       }
     }
     if (settings.blockedDevices.length > 0) {
-      new import_obsidian.Setting(containerEl).setName(t("settings.blockedDevices")).setDesc(t("settings.blockedDesc"));
-      for (const id of [...settings.blockedDevices]) {
-        new import_obsidian.Setting(containerEl).setName(id).addButton(
-          (button) => button.setButtonText(t("settings.unblock")).onClick(async () => {
-            const previousBlocked = [...settings.blockedDevices];
-            settings.blockedDevices = settings.blockedDevices.filter((item) => item !== id);
-            try {
-              await this.host.saveSettings(true);
-              this.display();
-            } catch (error) {
-              settings.blockedDevices = previousBlocked;
-              new import_obsidian.Notice(`FlareIns: failed to save blocked devices: ${String(error.message ?? error)}`);
-            }
-          })
-        );
+      new import_obsidian.Setting(this.containerEl).setName(t("settings.blockedDevices")).setDesc(t("settings.blockedDesc"));
+      for (const id of settings.blockedDevices) {
+        this.blockedDeviceRow(new import_obsidian.Setting(this.containerEl), id);
       }
     }
-    const status = new import_obsidian.Setting(containerEl).setName(t("settings.status")).setDesc(this.host.lanStatus());
-    this.removeStatusListener = this.host.onStatusChange((value) => status.setDesc(value));
+    this.statusRow(new import_obsidian.Setting(this.containerEl));
+  }
+  getSettingDefinitions() {
+    const settings = this.host.getSettings();
+    const definitions = [
+      {
+        name: t("settings.pairPhone"),
+        desc: t("settings.pairDesc"),
+        render: (setting) => {
+          this.pairPhoneRow(setting);
+        }
+      },
+      {
+        name: t("settings.deviceName"),
+        desc: t("settings.deviceNameDesc"),
+        render: (setting) => {
+          this.deviceNameRow(setting);
+        }
+      },
+      {
+        name: t("settings.autoStart"),
+        desc: t("settings.autoStartDesc"),
+        render: (setting) => {
+          this.autoStartRow(setting);
+        }
+      },
+      {
+        name: t("settings.history"),
+        desc: t("settings.historyDesc"),
+        render: (setting) => {
+          this.historyRow(setting);
+        }
+      },
+      {
+        name: t("settings.excalidraw"),
+        desc: t("settings.excalidrawDesc"),
+        render: (setting) => {
+          this.excalidrawRow(setting);
+        }
+      }
+    ];
+    if (settings.pairedDevices.length > 0) {
+      definitions.push({
+        name: t("settings.pairedDevices"),
+        desc: t("settings.pairedCount", { count: settings.pairedDevices.length })
+      });
+      for (const device of settings.pairedDevices) {
+        definitions.push({
+          name: device.deviceName,
+          desc: device.host,
+          render: (setting) => {
+            this.pairedDeviceRow(setting, device.clientId);
+          }
+        });
+      }
+    }
+    if (settings.blockedDevices.length > 0) {
+      definitions.push({ name: t("settings.blockedDevices"), desc: t("settings.blockedDesc") });
+      for (const id of settings.blockedDevices) {
+        definitions.push({
+          name: id,
+          render: (setting) => {
+            this.blockedDeviceRow(setting, id);
+          }
+        });
+      }
+    }
+    definitions.push({
+      name: t("settings.status"),
+      desc: this.host.lanStatus(),
+      render: (setting) => {
+        this.statusRow(setting);
+      }
+    });
+    return definitions;
   }
   hide() {
     this.removeStatusListener?.();
     this.removeStatusListener = void 0;
     super.hide();
   }
+  pairPhoneRow(setting) {
+    setting.setName(t("settings.pairPhone")).setDesc(t("settings.pairDesc")).addButton(
+      (button) => button.setButtonText(t("settings.showQr")).setCta().onClick(() => void this.host.openPairingQr())
+    );
+  }
+  deviceNameRow(setting) {
+    const settings = this.host.getSettings();
+    setting.setName(t("settings.deviceName")).setDesc(t("settings.deviceNameDesc")).addText(
+      (text) => text.setPlaceholder(t("settings.hostname")).setValue(settings.deviceName).onChange((value) => {
+        settings.deviceName = value;
+        this.host.scheduleSettingsSave(true);
+      })
+    );
+  }
+  autoStartRow(setting) {
+    const settings = this.host.getSettings();
+    setting.setName(t("settings.autoStart")).setDesc(t("settings.autoStartDesc")).addToggle(
+      (toggle) => toggle.setValue(settings.autoStart).onChange((value) => {
+        settings.autoStart = value;
+        void this.host.saveSettings();
+      })
+    );
+  }
+  historyRow(setting) {
+    const settings = this.host.getSettings();
+    setting.setName(t("settings.history")).setDesc(t("settings.historyDesc")).addToggle(
+      (toggle) => toggle.setValue(settings.syncRecoveryHistory).onChange((value) => {
+        settings.syncRecoveryHistory = value;
+        void this.host.saveSettings(true);
+      })
+    );
+  }
+  excalidrawRow(setting) {
+    const settings = this.host.getSettings();
+    setting.setName(t("settings.excalidraw")).setDesc(t("settings.excalidrawDesc")).addToggle(
+      (toggle) => toggle.setValue(settings.generateExcalidrawPreviews).onChange((value) => {
+        settings.generateExcalidrawPreviews = value;
+        void this.host.saveSettings().then(() => {
+          if (value) void this.host.refreshExcalidrawPreviews();
+        });
+      })
+    );
+  }
+  pairedDeviceRow(setting, clientId) {
+    const settings = this.host.getSettings();
+    const device = settings.pairedDevices.find((item) => item.clientId === clientId);
+    if (!device) return;
+    setting.setName(device.deviceName).setDesc(device.host).addButton(
+      (button) => markDestructive(button.setButtonText(t("settings.remove"))).onClick(async () => {
+        const previousDevices = settings.pairedDevices.map((item) => ({ ...item }));
+        const previousBlocked = [...settings.blockedDevices];
+        settings.pairedDevices = settings.pairedDevices.filter((item) => item.clientId !== clientId);
+        settings.blockedDevices = [...previousBlocked, clientId];
+        try {
+          await this.host.saveSettings(true);
+          this.refresh();
+        } catch (error) {
+          settings.pairedDevices = previousDevices;
+          settings.blockedDevices = previousBlocked;
+          new import_obsidian.Notice(`FlareIns: failed to save paired devices: ${String(error.message ?? error)}`);
+        }
+      })
+    );
+  }
+  blockedDeviceRow(setting, id) {
+    const settings = this.host.getSettings();
+    setting.setName(id).addButton(
+      (button) => button.setButtonText(t("settings.unblock")).onClick(async () => {
+        const previousBlocked = [...settings.blockedDevices];
+        settings.blockedDevices = settings.blockedDevices.filter((item) => item !== id);
+        try {
+          await this.host.saveSettings(true);
+          this.refresh();
+        } catch (error) {
+          settings.blockedDevices = previousBlocked;
+          new import_obsidian.Notice(`FlareIns: failed to save blocked devices: ${String(error.message ?? error)}`);
+        }
+      })
+    );
+  }
+  statusRow(setting) {
+    setting.setName(t("settings.status")).setDesc(this.host.lanStatus());
+    this.removeStatusListener?.();
+    this.removeStatusListener = this.host.onStatusChange((value) => setting.setDesc(value));
+  }
+  refresh() {
+    const updatable = this;
+    if (typeof updatable.update === "function") {
+      updatable.update.call(this);
+      return;
+    }
+    this.display();
+  }
 };
+
+// src/settingsStore.ts
+var import_node_timers = require("node:timers");
 
 // src/lanProtocolGenerated.ts
 var GENERATED_PROTOCOL_VERSION = 1;
@@ -3074,8 +3209,8 @@ var SettingsStore = class {
   /** Debounced save; repeated calls within the delay collapse into one write. */
   scheduleSave(restartLan = false) {
     this.pendingRestart = this.pendingRestart || restartLan;
-    if (this.timer !== void 0) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
+    if (this.timer !== void 0) (0, import_node_timers.clearTimeout)(this.timer);
+    this.timer = (0, import_node_timers.setTimeout)(() => {
       this.timer = void 0;
       const shouldRestart = this.pendingRestart;
       this.pendingRestart = false;
@@ -3084,7 +3219,7 @@ var SettingsStore = class {
   }
   async save(restartLan = false) {
     if (restartLan && this.timer !== void 0) {
-      clearTimeout(this.timer);
+      (0, import_node_timers.clearTimeout)(this.timer);
       this.timer = void 0;
       this.pendingRestart = false;
     }
@@ -3103,7 +3238,7 @@ var SettingsStore = class {
   }
   /** Cancels timers on unload; callers still flush explicitly when they care. */
   dispose() {
-    if (this.timer !== void 0) clearTimeout(this.timer);
+    if (this.timer !== void 0) (0, import_node_timers.clearTimeout)(this.timer);
     this.timer = void 0;
     this.pendingRestart = false;
   }
@@ -3566,8 +3701,17 @@ function finite(value, fallback = 0) {
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
+function stripControlCharacters(value) {
+  let cleaned = "";
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code <= 8 || code === 11 || code === 12 || code >= 14 && code <= 31) continue;
+    cleaned += character;
+  }
+  return cleaned;
+}
 function escapeXml(value) {
-  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return stripControlCharacters(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
 // src/previewController.ts
@@ -3770,7 +3914,12 @@ function resolvedDeviceName(input) {
   return `${DEVICE_PREFIX}${base}`;
 }
 function sanitizeDeviceName(value) {
-  return value.replace(/[.\u0000-\u001f\u007f]/g, "-").replace(/\s+/g, " ").trim();
+  let sanitized = "";
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    sanitized += character === "." || code <= 31 || code === 127 ? "-" : character;
+  }
+  return sanitized.replace(/\s+/g, " ").trim();
 }
 function truncateUtf8(value, maxBytes) {
   let result = "";
@@ -3962,34 +4111,36 @@ var PairingController = class {
         }
         resolve(false);
       };
-      modal = new PairingApprovalModal(this.host.app, request, async (approved) => {
-        signal?.removeEventListener("abort", abort);
-        if (this.activeModal === modal) this.activeModal = null;
-        const accepted = approved && this.host.acceptsPairings() && !signal?.aborted && generation === this.generation;
-        this.host.debugLog(`approval result approved=${approved} accepted=${accepted}`);
-        if (accepted) {
-          const settings = this.host.getSettings();
-          const previousDevices = settings.pairedDevices;
-          settings.pairedDevices = [
-            ...settings.pairedDevices.filter((device) => device.clientId !== request.clientId),
-            {
-              clientId: request.clientId,
-              deviceName: request.deviceName,
-              host: request.host,
-              approvedAt: Date.now()
+      modal = new PairingApprovalModal(this.host.app, request, (approved) => {
+        void (async () => {
+          signal?.removeEventListener("abort", abort);
+          if (this.activeModal === modal) this.activeModal = null;
+          const accepted = approved && this.host.acceptsPairings() && !signal?.aborted && generation === this.generation;
+          this.host.debugLog(`approval result approved=${approved} accepted=${accepted}`);
+          if (accepted) {
+            const settings = this.host.getSettings();
+            const previousDevices = settings.pairedDevices;
+            settings.pairedDevices = [
+              ...settings.pairedDevices.filter((device) => device.clientId !== request.clientId),
+              {
+                clientId: request.clientId,
+                deviceName: request.deviceName,
+                host: request.host,
+                approvedAt: Date.now()
+              }
+            ];
+            try {
+              await this.host.flushSettings();
+              new import_obsidian3.Notice(t("pair.deviceApproved"));
+            } catch (error) {
+              settings.pairedDevices = previousDevices;
+              this.host.reportError("save paired device", error);
+              resolve(false);
+              return;
             }
-          ];
-          try {
-            await this.host.flushSettings();
-            new import_obsidian3.Notice(t("pair.deviceApproved"));
-          } catch (error) {
-            settings.pairedDevices = previousDevices;
-            this.host.reportError("save paired device", error);
-            resolve(false);
-            return;
           }
-        }
-        resolve(accepted);
+          resolve(accepted);
+        })();
       });
       this.activeModal = modal;
       signal?.addEventListener("abort", abort, { once: true });
@@ -4003,9 +4154,11 @@ var import_obsidian4 = require("obsidian");
 
 // src/lanServer.ts
 var import_node_net = __toESM(require("node:net"));
+var import_node_timers4 = require("node:timers");
 
 // src/lanHandshake.ts
 var import_node_crypto6 = require("node:crypto");
+var import_node_timers2 = require("node:timers");
 
 // src/lanTransfers.ts
 var import_node_crypto5 = require("node:crypto");
@@ -4016,8 +4169,8 @@ var import_node_crypto4 = require("node:crypto");
 var import_node_path6 = __toESM(require("node:path"));
 
 // src/vaultPolicy.ts
+var DEFAULT_CONFIG_DIR = ".obsidian";
 var EXCLUDED_DIRECTORIES = /* @__PURE__ */ new Set([
-  ".obsidian",
   ".trash",
   ".git",
   ".flareins",
@@ -4030,12 +4183,17 @@ var EXCLUDED_FILES = /* @__PURE__ */ new Set([
   "desktop.ini"
 ]);
 var EXCLUDED_SUFFIXES = [".tmp", ".part", ".crdownload", ".swp"];
-function isExcludedVaultPath(relativePath) {
-  const segments = relativePath.split("/").filter(Boolean);
+function isConfigDirPath(segments, configDir) {
+  const configured = configDir.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
+  return configured.length > 0 && configured.length <= segments.length && configured.every((segment, index) => segments[index] === segment);
+}
+function isExcludedVaultPath(relativePath, configDir = DEFAULT_CONFIG_DIR) {
+  const segments = relativePath.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
   if (segments.length === 0) return true;
-  const directories = segments.slice(0, -1).map((segment) => segment.toLowerCase());
+  if (isConfigDirPath(segments, configDir)) return true;
+  const directories = segments.slice(0, -1);
   if (directories.some((segment) => EXCLUDED_DIRECTORIES.has(segment))) return true;
-  const leaf = segments[segments.length - 1].toLowerCase();
+  const leaf = segments[segments.length - 1];
   if (EXCLUDED_DIRECTORIES.has(leaf) || EXCLUDED_FILES.has(leaf)) return true;
   return EXCLUDED_SUFFIXES.some((suffix) => leaf.endsWith(suffix)) || leaf.endsWith("~");
 }
@@ -4046,8 +4204,8 @@ function isSafeVaultPath(relativePath) {
   if (relativePath.includes("\0")) return false;
   return relativePath.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
-function isSyncableVaultPath(relativePath) {
-  return isSafeVaultPath(relativePath) && !isExcludedVaultPath(relativePath);
+function isSyncableVaultPath(relativePath, configDir = DEFAULT_CONFIG_DIR) {
+  return isSafeVaultPath(relativePath) && !isExcludedVaultPath(relativePath, configDir);
 }
 function isTextVaultPath(relativePath) {
   const lower = relativePath.toLowerCase();
@@ -4144,16 +4302,20 @@ async function hashFileAsync(absolute) {
 var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_path4 = __toESM(require("node:path"));
 var CONFLICT_TYPE = "flareins-conflict";
+function isConflictPayload(value) {
+  if (!value || typeof value !== "object") return false;
+  return value["type"] === CONFLICT_TYPE;
+}
 function isConflictCopy(absolute) {
   try {
-    return JSON.parse(import_node_fs5.default.readFileSync(absolute, "utf8")).type === CONFLICT_TYPE;
+    return isConflictPayload(JSON.parse(import_node_fs5.default.readFileSync(absolute, "utf8")));
   } catch {
     return false;
   }
 }
 async function isConflictCopyAsync(absolute) {
   try {
-    return JSON.parse(await import_node_fs5.default.promises.readFile(absolute, "utf8")).type === CONFLICT_TYPE;
+    return isConflictPayload(JSON.parse(await import_node_fs5.default.promises.readFile(absolute, "utf8")));
   } catch {
     return false;
   }
@@ -4361,8 +4523,9 @@ var VaultTrashStore = class {
 // src/vaultSync.ts
 var CONFLICT_NAME = /-conflict-\d{8}-\d{6}/;
 var VaultSync = class {
-  constructor(root) {
+  constructor(root, configDir = DEFAULT_CONFIG_DIR) {
     this.root = root;
+    this.configDir = configDir;
     this.conflicts = new VaultConflictStore({
       root: this.root,
       resolve: (relative) => this.resolve(relative),
@@ -4400,7 +4563,7 @@ var VaultSync = class {
           pendingDirectories.push(abs);
         } else {
           const relative = import_node_path6.default.relative(this.root, abs).split(import_node_path6.default.sep).join("/");
-          if (!isSyncableVaultPath(relative)) continue;
+          if (!isSyncableVaultPath(relative, this.configDir)) continue;
           const binary = !isTextVaultPath(relative);
           if (binary && !includeAttachments) continue;
           if (relative.endsWith(".json") && CONFLICT_NAME.test(relative) && isConflictCopy(abs)) continue;
@@ -4447,7 +4610,7 @@ var VaultSync = class {
           continue;
         }
         const relative = import_node_path6.default.relative(this.root, abs).split(import_node_path6.default.sep).join("/");
-        if (!isSyncableVaultPath(relative)) continue;
+        if (!isSyncableVaultPath(relative, this.configDir)) continue;
         const binary = !isTextVaultPath(relative);
         if (binary && !includeAttachments) continue;
         if (relative.endsWith(".json") && CONFLICT_NAME.test(relative) && await isConflictCopyAsync(abs)) continue;
@@ -4474,7 +4637,7 @@ var VaultSync = class {
   readForTransfer(relative, includeAttachments = false) {
     this.assertWritable(relative);
     const normalized = relative.replace(/\\/g, "/");
-    if (!isSyncableVaultPath(normalized)) return null;
+    if (!isSyncableVaultPath(normalized, this.configDir)) return null;
     if (!includeAttachments && !isTextVaultPath(normalized)) return null;
     const absolute = this.resolve(relative);
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -4510,7 +4673,7 @@ var VaultSync = class {
   async readForTransferAsync(relative, includeAttachments = false) {
     this.assertWritable(relative);
     const normalized = relative.replace(/\\/g, "/");
-    if (!isSyncableVaultPath(normalized)) return null;
+    if (!isSyncableVaultPath(normalized, this.configDir)) return null;
     if (!includeAttachments && !isTextVaultPath(normalized)) return null;
     const absolute = this.resolve(relative);
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -4652,7 +4815,7 @@ var VaultSync = class {
       if (!isSafeVaultPath(normalized)) throw new Error("path outside writable sync scope");
       return;
     }
-    if (!isSyncableVaultPath(normalized)) {
+    if (!isSyncableVaultPath(normalized, this.configDir)) {
       throw new Error("path outside writable sync scope");
     }
   }
@@ -4764,7 +4927,7 @@ var LanHandshake = class {
         return codeUsable ? { key: this.connectionKey, secret: initialCode, kid: "" } : void 0;
       }
     );
-    this.handshakeDeadline = setTimeout(() => {
+    this.handshakeDeadline = (0, import_node_timers2.setTimeout)(() => {
       if (!this.authenticated) socket.destroy();
     }, HANDSHAKE_TIMEOUT_MS);
     this.handshakeDeadline.unref?.();
@@ -4826,7 +4989,7 @@ var LanHandshake = class {
     }
   }
   close() {
-    clearTimeout(this.handshakeDeadline);
+    (0, import_node_timers2.clearTimeout)(this.handshakeDeadline);
     this.pairingAbort?.abort();
     this.pairingAbort = null;
     this.decoder.reset();
@@ -4917,7 +5080,7 @@ var LanHandshake = class {
       ...serverNonce ? { nonce: serverNonce } : {}
     });
     this.authenticated = true;
-    clearTimeout(this.handshakeDeadline);
+    (0, import_node_timers2.clearTimeout)(this.handshakeDeadline);
     this.decoder.setMaxFrameBytes(MAX_FRAME_BYTES);
     this.options.onRateLimitSuccess();
     this.supportsAttachments = message.capabilities?.includes(CAPABILITY_ATTACHMENTS) ?? false;
@@ -5805,7 +5968,7 @@ var RecoveryStorage = class {
   /** Reports total recovery storage and known paths for quota enforcement. */
   async usageAsync() {
     const usage = { pathCount: 0, bytes: 0, paths: /* @__PURE__ */ new Set() };
-    const { vaultRoot, root, metadata, normalizePath } = this.options;
+    const { vaultRoot, root } = this.options;
     if (!safeExistingDirectory(vaultRoot, root, "recovery")) return usage;
     for (const entry of await import_node_fs10.default.promises.readdir(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
@@ -5828,10 +5991,10 @@ var RecoveryStorage = class {
       }
       if (!hasSnapshot) continue;
       usage.pathCount++;
-      const value = await metadata.readPathAsync(directory);
+      const value = await this.options.metadata.readPathAsync(directory);
       if (!value) continue;
       try {
-        usage.paths.add(normalizePath(value));
+        usage.paths.add(this.options.normalizePath(value));
       } catch {
       }
     }
@@ -6182,6 +6345,7 @@ var RecoveryStore = class {
 // src/vcStore.ts
 var import_node_fs12 = require("node:fs");
 var import_node_path11 = require("node:path");
+var import_node_timers3 = require("node:timers");
 var VcStore = class {
   state;
   file;
@@ -6218,7 +6382,7 @@ var VcStore = class {
   saveSoon() {
     this.dirty = true;
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
+    this.saveTimer = (0, import_node_timers3.setTimeout)(() => {
       this.saveTimer = null;
       if (!this.dirty) return;
       this.dirty = false;
@@ -6233,7 +6397,7 @@ var VcStore = class {
   /** Writes any pending causal metadata; called when the LAN server stops. */
   flush() {
     if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
+      (0, import_node_timers3.clearTimeout)(this.saveTimer);
       this.saveTimer = null;
     }
     if (!this.dirty) return;
@@ -7205,9 +7369,10 @@ var FileListSnapshotStore = class {
 
 // src/lanListRoutes.ts
 var LanListRoutes = class {
-  constructor(sync, vc) {
+  constructor(sync, vc, configDir) {
     this.sync = sync;
     this.vc = vc;
+    this.configDir = configDir;
   }
   snapshots = new FileListSnapshotStore();
   async handle(message, send, supportsAttachments, supportsPagedList) {
@@ -7290,7 +7455,7 @@ var LanListRoutes = class {
       size: file.size,
       vc: this.vc.meta(file.path)?.vc
     }));
-    const tombstones = this.vc.list().filter((meta) => meta.state === "deleted" && isSyncableVaultPath(meta.path)).map((meta) => ({
+    const tombstones = this.vc.list().filter((meta) => meta.state === "deleted" && isSyncableVaultPath(meta.path, this.configDir)).map((meta) => ({
       path: meta.path,
       hash: "",
       mtime: 0,
@@ -7306,7 +7471,7 @@ var LanListRoutes = class {
 var LanMessageRouter = class {
   constructor(dependencies) {
     this.dependencies = dependencies;
-    this.lists = new LanListRoutes(dependencies.sync, dependencies.vc);
+    this.lists = new LanListRoutes(dependencies.sync, dependencies.vc, dependencies.configDir);
     this.files = new LanFileRoutes(dependencies.sync, dependencies.vc);
   }
   lists;
@@ -7350,13 +7515,14 @@ var MAX_CONNECTIONS = 16;
 var LanServer = class {
   constructor(options) {
     this.options = options;
-    this.sync = new VaultSync(options.vaultRoot);
+    this.sync = new VaultSync(options.vaultRoot, options.configDir);
     this.recovery = new RecoveryStore(options.vaultRoot);
     this.vc = new VcStore((0, import_node_path12.join)(options.vaultRoot, ".flareins"));
     this.router = new LanMessageRouter({
       sync: this.sync,
       vc: this.vc,
       recovery: this.recovery,
+      configDir: options.configDir ?? DEFAULT_CONFIG_DIR,
       syncRecoveryHistory: options.syncRecoveryHistory ?? false
     });
   }
@@ -7527,18 +7693,18 @@ var LanServer = class {
 };
 async function closeServer(server, onDebug) {
   await new Promise((resolve) => {
-    const timeout = setTimeout(() => {
+    const timeout = (0, import_node_timers4.setTimeout)(() => {
       onDebug?.("timed out waiting for LAN sockets to close; forcing them closed");
       server.closeAllConnections?.();
     }, 2e3);
     try {
       server.close((error) => {
-        clearTimeout(timeout);
+        (0, import_node_timers4.clearTimeout)(timeout);
         if (error) onDebug?.(`LAN server close failed: ${error.message}`);
         resolve();
       });
     } catch (error) {
-      clearTimeout(timeout);
+      (0, import_node_timers4.clearTimeout)(timeout);
       onDebug?.(`LAN server close failed: ${String(error.message ?? error)}`);
       resolve();
     }
@@ -7647,6 +7813,7 @@ var LanController = class {
           blockedDeviceIds: new Set(settings.blockedDevices),
           deviceName: settings.deviceName,
           vaultRoot,
+          configDir: this.host.configDir(),
           syncRecoveryHistory: settings.syncRecoveryHistory,
           pairing: this.host.pairing,
           onChange: (status) => {
@@ -7674,7 +7841,8 @@ var LanController = class {
           }
         }
       }
-      throw lastError ?? new Error(t("pair.serverFailed"));
+      if (lastError instanceof Error) throw lastError;
+      throw new Error(t("pair.serverFailed"));
     });
   }
   stop() {
@@ -7861,7 +8029,7 @@ function updateTask(text, lineIndex, draft) {
   let planningIndex = lineIndex + 1;
   const planning = lines[planningIndex] ?? "";
   const hasPlanning = /^(SCHEDULED|DEADLINE|CLOSED):/.test(planning);
-  const existingClosed = /CLOSED:\s*[<\[][^>\]]+[>\]]/.exec(planning)?.[0];
+  const existingClosed = /CLOSED:\s*[<[][^>\]]+[>\]]/.exec(planning)?.[0];
   const parts = [
     draft.scheduled ? `SCHEDULED: <${draft.scheduled}>` : null,
     draft.deadline ? `DEADLINE: <${draft.deadline}>` : null,
@@ -7891,13 +8059,13 @@ function toggleTaskStatus(text, lineIndex, today = localDate()) {
   if (!isDone) {
     const closed = `CLOSED: [${today}]`;
     if (hasPlanning) {
-      const withoutClosed = planning.replace(/\s*CLOSED:\s*[<\[][^>\]]+[>\]]/g, "").trim();
+      const withoutClosed = planning.replace(/\s*CLOSED:\s*[<[][^>\]]+[>\]]/g, "").trim();
       lines[planningIndex] = withoutClosed.length > 0 ? `${withoutClosed} ${closed}` : closed;
     } else {
       lines.splice(planningIndex, 0, closed);
     }
   } else if (hasPlanning) {
-    const withoutClosed = planning.replace(/\s*CLOSED:\s*[<\[][^>\]]+[>\]]/g, "").trim();
+    const withoutClosed = planning.replace(/\s*CLOSED:\s*[<[][^>\]]+[>\]]/g, "").trim();
     if (withoutClosed.length === 0) lines.splice(planningIndex, 1);
     else lines[planningIndex] = withoutClosed;
   }
@@ -8096,8 +8264,8 @@ var FlareView = class extends import_obsidian5.ItemView {
     this.renderTabs(this.getViewType());
     const header = this.contentEl.createDiv({ cls: "flareins-header" });
     const text = header.createDiv({ cls: "flareins-header-text" });
-    text.createEl("div", { text: title, cls: "flareins-title" });
-    text.createEl("div", { text: subtitle, cls: "flareins-subtitle" });
+    text.createDiv({ text: title, cls: "flareins-title" });
+    text.createDiv({ text: subtitle, cls: "flareins-subtitle" });
     if (actions) {
       actions.addClass("flareins-header-actions");
       header.appendChild(actions);
@@ -8106,8 +8274,8 @@ var FlareView = class extends import_obsidian5.ItemView {
   }
   empty(title, detail) {
     const box = this.contentEl.createDiv({ cls: "flareins-empty" });
-    box.createEl("div", { text: title, cls: "flareins-empty-title" });
-    if (detail) box.createEl("div", { text: detail, cls: "flareins-empty-detail" });
+    box.createDiv({ text: title, cls: "flareins-empty-title" });
+    if (detail) box.createDiv({ text: detail, cls: "flareins-empty-detail" });
     return box;
   }
   card(parent) {
@@ -8141,8 +8309,8 @@ var FlareView = class extends import_obsidian5.ItemView {
   }
   stat(parent, label, value) {
     const box = parent.createDiv({ cls: "flareins-stat" });
-    box.createEl("div", { text: label, cls: "flareins-stat-label" });
-    box.createEl("div", { text: value, cls: "flareins-stat-value" });
+    box.createDiv({ text: label, cls: "flareins-stat-label" });
+    box.createDiv({ text: value, cls: "flareins-stat-value" });
   }
 };
 
@@ -8389,6 +8557,41 @@ var AccountModal = class extends import_obsidian6.Modal {
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : void 0;
 }
+var ConfirmModal = class extends import_obsidian6.Modal {
+  constructor(app, message, resolve) {
+    super(app);
+    this.message = message;
+    this.resolve = resolve;
+  }
+  settled = false;
+  onOpen() {
+    this.titleEl.setText(t("common.delete"));
+    this.contentEl.createEl("p", { text: this.message });
+    new import_obsidian6.Setting(this.contentEl).addButton(
+      (button) => button.setButtonText(t("common.close")).onClick(() => this.finish(false))
+    ).addButton(
+      (button) => markDestructive(button.setButtonText(t("common.delete"))).setCta().onClick(() => this.finish(true))
+    );
+  }
+  onClose() {
+    this.contentEl.empty();
+    if (!this.settled) {
+      this.settled = true;
+      this.resolve(false);
+    }
+  }
+  finish(confirmed) {
+    if (this.settled) return;
+    this.settled = true;
+    this.resolve(confirmed);
+    this.close();
+  }
+};
+function confirmDestructive(app, message) {
+  return new Promise((resolve) => {
+    new ConfirmModal(app, message, resolve).open();
+  });
+}
 
 // src/tasksView.ts
 var FlareTasksView = class extends FlareView {
@@ -8407,9 +8610,9 @@ var FlareTasksView = class extends FlareView {
     this.contentEl.empty();
     const service = new TaskService(this.app);
     const tasks = await service.list();
-    if (!await this.stillCurrent(seq)) return;
+    if (!this.stillCurrent(seq)) return;
     const open = tasks.filter((task) => !task.done);
-    const actions = document.createElement("div");
+    const actions = this.contentEl.createDiv();
     const add = actions.createEl("button", { text: t("tasks.add"), cls: "flareins-primary" });
     add.onclick = () => new TaskModal(this.app, null, async (draft) => {
       await service.add(draft);
@@ -8449,7 +8652,8 @@ var FlareTasksView = class extends FlareView {
     for (const task of tasks) {
       const due = task.deadline ?? task.scheduled;
       const key = task.done ? "done" : !due ? "unscheduled" : due < today ? "overdue" : due === today ? "today" : "upcoming";
-      groups.get(key).push(task);
+      const group = groups.get(key);
+      if (group) group.push(task);
     }
     for (const [key, label] of [
       ["overdue", t("tasks.overdue")],
@@ -8461,7 +8665,7 @@ var FlareTasksView = class extends FlareView {
       const items = groups.get(key) ?? [];
       if (items.length === 0) continue;
       const section = body.createDiv({ cls: "flareins-section" });
-      section.createEl("div", { text: `${label} \xB7 ${items.length}`, cls: "flareins-section-label" });
+      section.createDiv({ text: `${label} \xB7 ${items.length}`, cls: "flareins-section-label" });
       for (const task of items.sort(taskSort)) {
         rows.push({ row: this.taskRow(section, task), task });
       }
@@ -8494,26 +8698,26 @@ var FlareTasksView = class extends FlareView {
     };
     const main = row.createDiv({ cls: "flareins-row-main" });
     const titleLine = main.createDiv({ cls: "flareins-task-title-line" });
-    if (task.priority) titleLine.createEl("span", { text: task.priority, cls: "flareins-priority" });
-    titleLine.createEl("span", { text: task.title, cls: `flareins-task-title${task.done ? " is-done" : ""}` });
+    if (task.priority) titleLine.createSpan({ text: task.priority, cls: "flareins-priority" });
+    titleLine.createSpan({ text: task.title, cls: `flareins-task-title${task.done ? " is-done" : ""}` });
     const meta = [
       task.deadline ? t("tasks.due", { date: task.deadline }) : null,
       task.scheduled ? t("tasks.start", { date: task.scheduled }) : null,
       task.closed ? t("tasks.closed", { date: task.closed }) : null,
       ...task.tags.map((tag) => `#${tag}`)
     ].filter(Boolean).join(" \xB7 ");
-    if (meta.length > 0) main.createEl("div", { text: meta, cls: "flareins-meta" });
+    if (meta.length > 0) main.createDiv({ text: meta, cls: "flareins-meta" });
     const actions = row.createDiv({ cls: "flareins-row-actions" });
     this.action(actions, t("common.edit"), () => new TaskModal(this.app, task, async (draft) => {
       await new TaskService(this.app).update(task, draft);
       await this.refresh();
     }).open());
     this.action(actions, t("common.delete"), () => {
-      if (!window.confirm(t("tasks.deleteConfirm", { title: task.title }))) return;
-      void (async () => {
+      void confirmDestructive(this.app, t("tasks.deleteConfirm", { title: task.title })).then(async (confirmed) => {
+        if (!confirmed) return;
         await new TaskService(this.app).remove(task);
         await this.refresh();
-      })();
+      });
     }, true);
     return row;
   }
@@ -8537,7 +8741,7 @@ var FlareCheckinsView = class extends FlareView {
   }
   async render(seq) {
     this.contentEl.empty();
-    const actions = document.createElement("div");
+    const actions = this.contentEl.createDiv();
     const add = actions.createEl("button", { text: t("checkins.add"), cls: "flareins-primary" });
     const service = new CheckinService(this.app);
     add.onclick = () => new CheckinModal(this.app, null, async (title, description) => {
@@ -8546,7 +8750,7 @@ var FlareCheckinsView = class extends FlareView {
     }).open();
     this.header(t("checkins.title"), t("checkins.subtitle"), actions);
     const projects = await service.list();
-    if (!await this.stillCurrent(seq)) return;
+    if (!this.stillCurrent(seq)) return;
     if (projects.length === 0) {
       this.empty(t("checkins.emptyTitle"), t("checkins.emptyDetail"));
       return;
@@ -8557,8 +8761,8 @@ var FlareCheckinsView = class extends FlareView {
       const card = this.card(grid);
       const top = card.createDiv({ cls: "flareins-card-head" });
       const head = top.createDiv({ cls: "flareins-row-main" });
-      head.createEl("div", { text: project.title, cls: `flareins-card-title${project.archived ? " is-muted" : ""}` });
-      if (project.description) head.createEl("div", { text: project.description, cls: "flareins-meta" });
+      head.createDiv({ text: project.title, cls: `flareins-card-title${project.archived ? " is-muted" : ""}` });
+      if (project.description) head.createDiv({ text: project.description, cls: "flareins-meta" });
       const streak = checkinStreak(project.dates);
       const best = checkinBestStreak(project.dates);
       const stats = card.createDiv({ cls: "flareins-stats" });
@@ -8579,11 +8783,11 @@ var FlareCheckinsView = class extends FlareView {
         await this.refresh();
       }).open());
       this.action(menu, t("common.delete"), () => {
-        if (!window.confirm(t("checkins.deleteConfirm", { title: project.title }))) return;
-        void (async () => {
+        void confirmDestructive(this.app, t("checkins.deleteConfirm", { title: project.title })).then(async (confirmed) => {
+          if (!confirmed) return;
           await service.remove(project);
           await this.refresh();
-        })();
+        });
       }, true);
     }
   }
@@ -8619,11 +8823,11 @@ var FlareAccountView = class extends FlareView {
     this.contentEl.empty();
     const service = new AccountService(this.app);
     const records = await service.list();
-    if (!await this.stillCurrent(seq)) return;
+    if (!this.stillCurrent(seq)) return;
     const monthRecords = records.filter((record2) => record2.date.startsWith(`${this.month}-`));
     const monthTotal = monthRecords.reduce((sum, record2) => sum + record2.amountCents, 0);
     const allTotal = records.reduce((sum, record2) => sum + record2.amountCents, 0);
-    const actions = document.createElement("div");
+    const actions = this.contentEl.createDiv();
     const add = actions.createEl("button", { text: t("account.add"), cls: "flareins-primary" });
     add.onclick = () => new AccountModal(this.app, null, async (input) => {
       await service.add(input);
@@ -8636,7 +8840,7 @@ var FlareAccountView = class extends FlareView {
       this.month = shiftMonth(this.month, -1);
       void this.refresh();
     };
-    monthBar.createEl("div", { text: this.month, cls: "flareins-month" });
+    monthBar.createDiv({ text: this.month, cls: "flareins-month" });
     const next = monthBar.createEl("button", { text: "\u203A", cls: "flareins-icon-button" });
     next.onclick = () => {
       this.month = shiftMonth(this.month, 1);
@@ -8657,27 +8861,27 @@ var FlareAccountView = class extends FlareView {
   }
   categoryChart(parent, records) {
     const card = this.card(parent);
-    card.createEl("div", { text: t("account.categories"), cls: "flareins-card-title" });
+    card.createDiv({ text: t("account.categories"), cls: "flareins-card-title" });
     const totals = /* @__PURE__ */ new Map();
     for (const record2 of records) totals.set(record2.category, (totals.get(record2.category) ?? 0) + record2.amountCents);
     const rows = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
     const max = Math.max(1, ...rows.map(([, value]) => value));
     if (rows.length === 0) {
-      card.createEl("div", { text: t("account.noRecordsMonth"), cls: "flareins-meta" });
+      card.createDiv({ text: t("account.noRecordsMonth"), cls: "flareins-meta" });
       return;
     }
     for (const [category, value] of rows) {
       const line = card.createDiv({ cls: "flareins-bar-row" });
-      line.createEl("span", { text: category, cls: "flareins-bar-label" });
+      line.createSpan({ text: category, cls: "flareins-bar-label" });
       const track = line.createDiv({ cls: "flareins-bar-track" });
       const fill = track.createDiv({ cls: "flareins-bar-fill" });
       fill.setCssProps({ width: `${Math.max(4, value / max * 100)}%` });
-      line.createEl("span", { text: formatAmount(value), cls: "flareins-bar-value" });
+      line.createSpan({ text: formatAmount(value), cls: "flareins-bar-value" });
     }
   }
   trendChart(parent, records) {
     const card = this.card(parent);
-    card.createEl("div", { text: t("account.lastSixMonths"), cls: "flareins-card-title" });
+    card.createDiv({ text: t("account.lastSixMonths"), cls: "flareins-card-title" });
     const months = Array.from({ length: 6 }, (_, index) => shiftMonth(this.month, index - 5));
     const totals = months.map((month) => records.filter((record2) => record2.date.startsWith(`${month}-`)).reduce((sum, record2) => sum + record2.amountCents, 0));
     const max = Math.max(1, ...totals);
@@ -8688,7 +8892,7 @@ var FlareAccountView = class extends FlareView {
       const bar = barWrap.createDiv({ cls: `flareins-trend-bar${month === this.month ? " is-active" : ""}` });
       bar.setCssProps({ height: `${Math.max(3, totals[index] / max * 100)}%` });
       bar.title = `${month}: ${formatAmount(totals[index])}`;
-      col.createEl("span", { text: month.slice(5), cls: "flareins-trend-label" });
+      col.createSpan({ text: month.slice(5), cls: "flareins-trend-label" });
     });
   }
   recordList(records) {
@@ -8697,7 +8901,7 @@ var FlareAccountView = class extends FlareView {
       this.query = value;
       apply();
     });
-    this.contentEl.createEl("div", { text: t("account.records"), cls: "flareins-section-label flareins-section-label-padded" });
+    this.contentEl.createDiv({ text: t("account.records"), cls: "flareins-section-label flareins-section-label-padded" });
     const list = this.contentEl.createDiv({ cls: "flareins-list" });
     const rows = [];
     const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
@@ -8720,10 +8924,10 @@ var FlareAccountView = class extends FlareView {
   accountRow(parent, record2) {
     const row = this.row(parent);
     const main = row.createDiv({ cls: "flareins-row-main" });
-    main.createEl("div", { text: record2.category, cls: "flareins-task-title" });
+    main.createDiv({ text: record2.category, cls: "flareins-task-title" });
     const detail = [record2.date, record2.note].filter(Boolean).join(" \xB7 ");
-    if (detail) main.createEl("div", { text: detail, cls: "flareins-meta" });
-    const amount = row.createEl("div", { text: formatAmount(record2.amountCents), cls: "flareins-amount" });
+    if (detail) main.createDiv({ text: detail, cls: "flareins-meta" });
+    const amount = row.createDiv({ text: formatAmount(record2.amountCents), cls: "flareins-amount" });
     amount.title = t("account.amount");
     const actions = row.createDiv({ cls: "flareins-row-actions" });
     this.action(actions, t("common.edit"), () => new AccountModal(this.app, record2, async (input) => {
@@ -8731,11 +8935,14 @@ var FlareAccountView = class extends FlareView {
       await this.refresh();
     }).open());
     this.action(actions, t("common.delete"), () => {
-      if (!window.confirm(t("account.deleteConfirm", { amount: formatAmount(record2.amountCents), category: record2.category }))) return;
-      void (async () => {
+      void confirmDestructive(
+        this.app,
+        t("account.deleteConfirm", { amount: formatAmount(record2.amountCents), category: record2.category })
+      ).then(async (confirmed) => {
+        if (!confirmed) return;
         await new AccountService(this.app).remove(record2);
         await this.refresh();
-      })();
+      });
     }, true);
     return row;
   }
@@ -8744,7 +8951,11 @@ var FlareAccountView = class extends FlareView {
 // main.ts
 var FlareInsPlugin = class extends import_obsidian7.Plugin {
   statusListeners = /* @__PURE__ */ new Set();
-  log = new PluginLog(() => this.vaultRoot());
+  log = new PluginLog(
+    () => this.vaultRoot(),
+    () => this.configDir(),
+    this.manifest.id
+  );
   status = t("status.idle");
   disposed = false;
   previews = null;
@@ -8770,6 +8981,7 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
   lan = new LanController({
     getSettings: () => this.getSettings(),
     vaultRoot: () => this.vaultRoot(),
+    configDir: () => this.configDir(),
     pairing: this.pairing.manager,
     onStatus: (status) => this.updateStatus(status),
     onDebug: (message) => this.debugLog(message),
@@ -8784,6 +8996,8 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
   }
   async onload() {
     this.disposed = false;
+    if (typeof import_obsidian7.getLanguage === "function") setLanguage((0, import_obsidian7.getLanguage)());
+    this.status = t("status.idle");
     await this.settingsStore.load();
     this.addSettingTab(new FlareInsSettingTab(this, this));
     this.registerView(TASKS_VIEW_TYPE, (leaf) => new FlareTasksView(leaf));
@@ -8841,7 +9055,7 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
       this.app.workspace.onLayoutReady(() => {
         if (this.disposed) return;
         try {
-          new VaultSync(vaultRoot).migrateConflictCopies();
+          new VaultSync(vaultRoot, this.configDir()).migrateConflictCopies();
         } catch (error) {
           console.warn("FlareIns: failed to migrate legacy conflict copies", error);
         }
@@ -8935,6 +9149,9 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
   }
   vaultRoot() {
     return this.app.vault.adapter.getBasePath?.();
+  }
+  configDir() {
+    return this.app.vault.configDir;
   }
   debugLog(message) {
     this.log.write(message);

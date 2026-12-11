@@ -1,6 +1,6 @@
 {
   "name": "flareins-companion",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "FlareIns Companion: encrypted LAN sync for Obsidian",
   "main": "main.js",
   "scripts": {

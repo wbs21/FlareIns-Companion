@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import LZString from "lz-string";
 import type { App } from "obsidian";
 import { ExcalidrawPreviewGenerator, previewPathFor } from "../src/excalidrawPreview.js";
@@ -149,7 +150,7 @@ await readStarted;
 controller.delete(raceSource);
 releaseRead(markdown);
 await cleanup;
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => scheduleTimeout(resolve, 20));
 
 assert.equal(generateCalls, 0, "a deleted file must not be regenerated");
 assert.equal(deleteCalls, 1, "cleanup must run exactly once after the read settles");

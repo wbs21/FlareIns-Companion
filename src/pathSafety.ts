@@ -84,10 +84,10 @@ export function replaceFileSync(source: string, target: string): void {
     try {
       fs.renameSync(source, target);
     } catch (error) {
-      try { fs.renameSync(backup, target); } catch {}
+      try { fs.renameSync(backup, target); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
-    try { fs.unlinkSync(backup); } catch {}
+    try { fs.unlinkSync(backup); } catch { /* Best-effort cleanup. */ }
   }
 }
 

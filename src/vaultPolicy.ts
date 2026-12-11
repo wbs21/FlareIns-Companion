@@ -6,8 +6,9 @@
  * Paths are vault-relative and always use `/` as the separator.
  */
 
+export const DEFAULT_CONFIG_DIR = ".obsidian";
+
 const EXCLUDED_DIRECTORIES = new Set([
-  ".obsidian",
   ".trash",
   ".git",
   ".flareins",
@@ -23,13 +24,21 @@ const EXCLUDED_FILES = new Set([
 
 const EXCLUDED_SUFFIXES = [".tmp", ".part", ".crdownload", ".swp"];
 
+function isConfigDirPath(segments: string[], configDir: string): boolean {
+  const configured = configDir.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
+  return configured.length > 0 &&
+    configured.length <= segments.length &&
+    configured.every((segment, index) => segments[index] === segment);
+}
+
 /** True when any segment is a technical directory or the leaf is a temp/OS file. */
-export function isExcludedVaultPath(relativePath: string): boolean {
-  const segments = relativePath.split("/").filter(Boolean);
+export function isExcludedVaultPath(relativePath: string, configDir = DEFAULT_CONFIG_DIR): boolean {
+  const segments = relativePath.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
   if (segments.length === 0) return true;
-  const directories = segments.slice(0, -1).map((segment) => segment.toLowerCase());
+  if (isConfigDirPath(segments, configDir)) return true;
+  const directories = segments.slice(0, -1);
   if (directories.some((segment) => EXCLUDED_DIRECTORIES.has(segment))) return true;
-  const leaf = segments[segments.length - 1].toLowerCase();
+  const leaf = segments[segments.length - 1];
   if (EXCLUDED_DIRECTORIES.has(leaf) || EXCLUDED_FILES.has(leaf)) return true;
   return EXCLUDED_SUFFIXES.some((suffix) => leaf.endsWith(suffix)) || leaf.endsWith("~");
 }
@@ -44,8 +53,8 @@ export function isSafeVaultPath(relativePath: string): boolean {
 }
 
 /** A path both sides may list, read, write or delete. */
-export function isSyncableVaultPath(relativePath: string): boolean {
-  return isSafeVaultPath(relativePath) && !isExcludedVaultPath(relativePath);
+export function isSyncableVaultPath(relativePath: string, configDir = DEFAULT_CONFIG_DIR): boolean {
+  return isSafeVaultPath(relativePath) && !isExcludedVaultPath(relativePath, configDir);
 }
 
 /** Markdown notes are indexed by Obsidian and the phone's notes engine. */

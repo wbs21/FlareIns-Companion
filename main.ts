@@ -1,5 +1,5 @@
-import { Notice, Plugin, addIcon } from "obsidian";
-import { t } from "./src/i18n.js";
+import { Notice, Plugin, addIcon, getLanguage } from "obsidian";
+import { setLanguage, t } from "./src/i18n.js";
 import { PluginLog } from "./src/diagnostics.js";
 import {
   FlareInsSettingTab,
@@ -32,7 +32,11 @@ import {
  */
 export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHost {
   private readonly statusListeners = new Set<(status: string) => void>();
-  private readonly log = new PluginLog(() => this.vaultRoot());
+  private readonly log = new PluginLog(
+    () => this.vaultRoot(),
+    () => this.configDir(),
+    this.manifest.id,
+  );
   private status = t("status.idle");
   private disposed = false;
   private previews: PreviewController | null = null;
@@ -61,6 +65,7 @@ export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHo
   private readonly lan: LanController = new LanController({
     getSettings: () => this.getSettings(),
     vaultRoot: () => this.vaultRoot(),
+    configDir: () => this.configDir(),
     pairing: this.pairing.manager,
     onStatus: (status) => this.updateStatus(status),
     onDebug: (message) => this.debugLog(message),
@@ -77,6 +82,8 @@ export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHo
 
   async onload(): Promise<void> {
     this.disposed = false;
+    if (typeof getLanguage === "function") setLanguage(getLanguage());
+    this.status = t("status.idle");
     await this.settingsStore.load();
     this.addSettingTab(new FlareInsSettingTab(this, this));
 
@@ -140,7 +147,7 @@ export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHo
       this.app.workspace.onLayoutReady(() => {
         if (this.disposed) return;
         try {
-          new VaultSync(vaultRoot).migrateConflictCopies();
+          new VaultSync(vaultRoot, this.configDir()).migrateConflictCopies();
         } catch (error) {
           console.warn("FlareIns: failed to migrate legacy conflict copies", error);
         }
@@ -249,6 +256,10 @@ export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHo
 
   private vaultRoot(): string | undefined {
     return (this.app.vault.adapter as { getBasePath?: () => string }).getBasePath?.();
+  }
+
+  configDir(): string {
+    return this.app.vault.configDir;
   }
 
   private debugLog(message: string): void {

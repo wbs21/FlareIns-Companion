@@ -1,3 +1,4 @@
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import { DEFAULT_SETTINGS, type FlareInsSettings } from "./settingsSchema.js";
 import { isValidPermanentKey } from "./protocol.js";
 
@@ -50,7 +51,7 @@ export interface SettingsStoreHost {
  */
 export class SettingsStore {
   private value: FlareInsSettings = normalizeSettings(undefined);
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private timer: ReturnType<typeof scheduleTimeout> | undefined;
   private pendingRestart = false;
   private persistQueue: Promise<void> = Promise.resolve();
 
@@ -70,8 +71,8 @@ export class SettingsStore {
   /** Debounced save; repeated calls within the delay collapse into one write. */
   scheduleSave(restartLan = false): void {
     this.pendingRestart = this.pendingRestart || restartLan;
-    if (this.timer !== undefined) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
+    if (this.timer !== undefined) cancelTimeout(this.timer);
+    this.timer = scheduleTimeout(() => {
       this.timer = undefined;
       const shouldRestart = this.pendingRestart;
       this.pendingRestart = false;
@@ -81,7 +82,7 @@ export class SettingsStore {
 
   async save(restartLan = false): Promise<void> {
     if (restartLan && this.timer !== undefined) {
-      clearTimeout(this.timer);
+      cancelTimeout(this.timer);
       this.timer = undefined;
       this.pendingRestart = false;
     }
@@ -102,7 +103,7 @@ export class SettingsStore {
 
   /** Cancels timers on unload; callers still flush explicitly when they care. */
   dispose(): void {
-    if (this.timer !== undefined) clearTimeout(this.timer);
+    if (this.timer !== undefined) cancelTimeout(this.timer);
     this.timer = undefined;
     this.pendingRestart = false;
   }

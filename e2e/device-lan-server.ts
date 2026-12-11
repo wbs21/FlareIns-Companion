@@ -16,6 +16,7 @@ const server = new LanServer({
   discoveryPort: 53319,
   syncCode: process.env.FLAREINS_DEVICE_CODE ?? "devicelan4826",
   vaultRoot,
+  configDir: "e2e-config",
   deviceName: "FlareIns Device Test",
   pairing: {
     isTrusted: () => true,

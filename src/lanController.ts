@@ -11,6 +11,7 @@ const AUTO_PORT = 0;
 export interface LanControllerHost {
   getSettings(): FlareInsSettings;
   vaultRoot(): string | undefined;
+  configDir(): string;
   readonly pairing: PairingManager;
   onStatus(status: string): void;
   onDebug(message: string): void;
@@ -114,6 +115,7 @@ export class LanController {
           blockedDeviceIds: new Set(settings.blockedDevices),
           deviceName: settings.deviceName,
           vaultRoot,
+          configDir: this.host.configDir(),
           syncRecoveryHistory: settings.syncRecoveryHistory,
           pairing: this.host.pairing,
           onChange: (status) => {
@@ -144,7 +146,8 @@ export class LanController {
           }
         }
       }
-      throw lastError ?? new Error(t("pair.serverFailed"));
+      if (lastError instanceof Error) throw lastError;
+      throw new Error(t("pair.serverFailed"));
     });
   }
 

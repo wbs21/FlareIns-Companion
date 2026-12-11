@@ -5,7 +5,6 @@ import {
   createDecipheriv,
   hkdfSync,
   randomBytes,
-  type BinaryLike,
 } from "node:crypto";
 import { GENERATED_PROTOCOL_VERSION } from "./lanProtocolGenerated.js";
 
@@ -25,7 +24,7 @@ const HKDF_INFO = "session-key";
 export function sessionKey(syncCode: string): Buffer {
   const derived = hkdfSync(
     "sha256",
-    Buffer.from(syncCode, "utf8") as BinaryLike,
+    Buffer.from(syncCode, "utf8"),
     Buffer.from(HKDF_SALT, "utf8"),
     Buffer.from(HKDF_INFO, "utf8"),
     32
@@ -165,7 +164,7 @@ export class FrameDecoder {
         this.chunks = [];
       }
 
-      const target = Math.abs(this.frameLength!);
+      const target = Math.abs(this.frameLength);
       const needed = target - this.frameBytes;
       const taken = Math.min(needed, chunk.length - offset);
       if (taken <= 0) break;
@@ -178,7 +177,7 @@ export class FrameDecoder {
         ? this.chunks[0]
         : Buffer.concat(this.chunks, target);
       let kid: string | undefined;
-      if (this.frameLength! < 0) {
+      if (this.frameLength < 0) {
         const kidLength = combined[0];
         if (kidLength === 0 || combined.length < 1 + kidLength + MIN_FRAME_BYTES) {
           throw new Error("invalid key id frame");

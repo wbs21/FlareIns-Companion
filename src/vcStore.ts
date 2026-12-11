@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import type { VectorClock } from "./protocol.js";
 import { replaceFileSync } from "./pathSafety.js";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 
 interface Stored {
   metas: Record<string, { vc: VectorClock; state: "live" | "deleted"; hash: string }>;
@@ -12,7 +13,7 @@ interface Stored {
 export class VcStore {
   private state: Stored;
   private readonly file: string;
-  private saveTimer: NodeJS.Timeout | null = null;
+  private saveTimer: ReturnType<typeof scheduleTimeout> | null = null;
   private dirty = false;
 
   constructor(configDir: string) {
@@ -56,7 +57,7 @@ export class VcStore {
   private saveSoon(): void {
     this.dirty = true;
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
+    this.saveTimer = scheduleTimeout(() => {
       this.saveTimer = null;
       if (!this.dirty) return;
       this.dirty = false;
@@ -72,7 +73,7 @@ export class VcStore {
   /** Writes any pending causal metadata; called when the LAN server stops. */
   flush(): void {
     if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
+      cancelTimeout(this.saveTimer);
       this.saveTimer = null;
     }
     if (!this.dirty) return;
@@ -87,7 +88,7 @@ export class VcStore {
       writeFileSync(temporary, JSON.stringify(this.state), "utf8");
       replaceFileSync(temporary, this.file);
     } catch (error) {
-      try { unlinkSync(temporary); } catch {}
+      try { unlinkSync(temporary); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
   }

@@ -5,19 +5,22 @@ const MAX_LOG_BYTES = 512 * 1024;
 
 /** Rotating file logger used for pairing and LAN diagnostics. */
 export class PluginLog {
-  constructor(private readonly vaultRoot: () => string | undefined) {}
+  constructor(
+    private readonly vaultRoot: () => string | undefined,
+    private readonly configDir: () => string,
+    private readonly pluginId: string,
+  ) {}
 
   write(message: string): void {
     const line = `${new Date().toISOString()} ${message}`;
-    console.log(`[FlareIns] ${line}`);
     try {
       const base = this.vaultRoot();
       if (!base) return;
-      const logPath = join(base, ".obsidian/plugins/flareins-companion/flareins.log");
+      const logPath = join(base, this.configDir(), "plugins", this.pluginId, "flareins.log");
       try {
         if (statSync(logPath).size > MAX_LOG_BYTES) {
           const previous = `${logPath}.1`;
-          try { rmSync(previous, { force: true }); } catch {}
+          try { rmSync(previous, { force: true }); } catch { /* Rotation is best-effort. */ }
           renameSync(logPath, previous);
         }
       } catch {

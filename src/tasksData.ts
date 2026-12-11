@@ -86,7 +86,7 @@ export function updateTask(text: string, lineIndex: number, draft: TaskDraft): s
   let planningIndex = lineIndex + 1;
   const planning = lines[planningIndex] ?? "";
   const hasPlanning = /^(SCHEDULED|DEADLINE|CLOSED):/.test(planning);
-  const existingClosed = /CLOSED:\s*[<\[][^>\]]+[>\]]/.exec(planning)?.[0];
+  const existingClosed = /CLOSED:\s*[<[][^>\]]+[>\]]/.exec(planning)?.[0];
   const parts = [
     draft.scheduled ? `SCHEDULED: <${draft.scheduled}>` : null,
     draft.deadline ? `DEADLINE: <${draft.deadline}>` : null,
@@ -119,13 +119,13 @@ export function toggleTaskStatus(text: string, lineIndex: number, today = localD
   if (!isDone) {
     const closed = `CLOSED: [${today}]`;
     if (hasPlanning) {
-      const withoutClosed = planning.replace(/\s*CLOSED:\s*[<\[][^>\]]+[>\]]/g, "").trim();
+      const withoutClosed = planning.replace(/\s*CLOSED:\s*[<[][^>\]]+[>\]]/g, "").trim();
       lines[planningIndex] = withoutClosed.length > 0 ? `${withoutClosed} ${closed}` : closed;
     } else {
       lines.splice(planningIndex, 0, closed);
     }
   } else if (hasPlanning) {
-    const withoutClosed = planning.replace(/\s*CLOSED:\s*[<\[][^>\]]+[>\]]/g, "").trim();
+    const withoutClosed = planning.replace(/\s*CLOSED:\s*[<[][^>\]]+[>\]]/g, "").trim();
     if (withoutClosed.length === 0) lines.splice(planningIndex, 1);
     else lines[planningIndex] = withoutClosed;
   }

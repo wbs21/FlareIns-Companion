@@ -15,10 +15,12 @@ export function resolvedDeviceName(input?: string): string {
 }
 
 function sanitizeDeviceName(value: string): string {
-  return value
-    .replace(/[.\u0000-\u001f\u007f]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
+  let sanitized = "";
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    sanitized += character === "." || code <= 0x1f || code === 0x7f ? "-" : character;
+  }
+  return sanitized.replace(/\s+/g, " ").trim();
 }
 
 function truncateUtf8(value: string, maxBytes: number): string {

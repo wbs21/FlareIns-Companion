@@ -48,6 +48,7 @@ const server = new LanServer({
   port: 0,
   syncCode: "test-sync-code",
   vaultRoot: root,
+  configDir: "e2e-config",
   syncRecoveryHistory: true,
   pairing: { isTrusted: () => true, requestApproval: async () => true },
 });

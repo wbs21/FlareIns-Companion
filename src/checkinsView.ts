@@ -2,7 +2,7 @@ import { t } from "./i18n.js";
 import { checkinBestStreak, checkinStreak, localDate, shiftDate } from "./flareData.js";
 import { CheckinService } from "./flareServices.js";
 import { CHECKINS_VIEW_TYPE, FlareView } from "./flareViewBase.js";
-import { CheckinModal } from "./flareViewModals.js";
+import { CheckinModal, confirmDestructive } from "./flareViewModals.js";
 
 export class FlareCheckinsView extends FlareView {
   getViewType(): string { return CHECKINS_VIEW_TYPE; }
@@ -11,7 +11,7 @@ export class FlareCheckinsView extends FlareView {
 
   protected async render(seq: number): Promise<void> {
     this.contentEl.empty();
-    const actions = document.createElement("div");
+    const actions = this.contentEl.createDiv();
     const add = actions.createEl("button", { text: t("checkins.add"), cls: "flareins-primary" });
     const service = new CheckinService(this.app);
     add.onclick = () => new CheckinModal(this.app, null, async (title, description) => {
@@ -21,7 +21,7 @@ export class FlareCheckinsView extends FlareView {
     this.header(t("checkins.title"), t("checkins.subtitle"), actions);
 
     const projects = await service.list();
-    if (!(await this.stillCurrent(seq))) return;
+    if (!this.stillCurrent(seq)) return;
     if (projects.length === 0) {
       this.empty(t("checkins.emptyTitle"), t("checkins.emptyDetail"));
       return;
@@ -32,8 +32,8 @@ export class FlareCheckinsView extends FlareView {
       const card = this.card(grid);
       const top = card.createDiv({ cls: "flareins-card-head" });
       const head = top.createDiv({ cls: "flareins-row-main" });
-      head.createEl("div", { text: project.title, cls: `flareins-card-title${project.archived ? " is-muted" : ""}` });
-      if (project.description) head.createEl("div", { text: project.description, cls: "flareins-meta" });
+      head.createDiv({ text: project.title, cls: `flareins-card-title${project.archived ? " is-muted" : ""}` });
+      if (project.description) head.createDiv({ text: project.description, cls: "flareins-meta" });
       const streak = checkinStreak(project.dates);
       const best = checkinBestStreak(project.dates);
       const stats = card.createDiv({ cls: "flareins-stats" });
@@ -54,11 +54,12 @@ export class FlareCheckinsView extends FlareView {
         await this.refresh();
       }).open());
       this.action(menu, t("common.delete"), () => {
-        if (!window.confirm(t("checkins.deleteConfirm", { title: project.title }))) return;
-        void (async () => {
-          await service.remove(project);
-          await this.refresh();
-        })();
+        void confirmDestructive(this.app, t("checkins.deleteConfirm", { title: project.title }))
+          .then(async (confirmed) => {
+            if (!confirmed) return;
+            await service.remove(project);
+            await this.refresh();
+          });
       }, true);
     }
   }

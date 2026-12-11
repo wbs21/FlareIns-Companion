@@ -52,8 +52,8 @@ export class RecoveryStorage {
       .sort(compareSnapshotsNewestFirst)
       .slice(MAX_RECOVERY_PAGE);
     for (const id of excess) {
-      try { fs.unlinkSync(path.join(directory, `${id}.md`)); } catch {}
-      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch {}
+      try { fs.unlinkSync(path.join(directory, `${id}.md`)); } catch { /* Best-effort cleanup. */ }
+      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch { /* Best-effort cleanup. */ }
     }
   }
 
@@ -62,15 +62,15 @@ export class RecoveryStorage {
       .sort(compareSnapshotsNewestFirst)
       .slice(MAX_RECOVERY_PAGE);
     for (const id of excess) {
-      try { await fs.promises.unlink(path.join(directory, `${id}.md`)); } catch {}
-      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch {}
+      try { await fs.promises.unlink(path.join(directory, `${id}.md`)); } catch { /* Best-effort cleanup. */ }
+      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch { /* Best-effort cleanup. */ }
     }
   }
 
   /** Reports total recovery storage and known paths for quota enforcement. */
   async usageAsync(): Promise<RecoveryUsage> {
     const usage: RecoveryUsage = { pathCount: 0, bytes: 0, paths: new Set<string>() };
-    const { vaultRoot, root, metadata, normalizePath } = this.options;
+    const { vaultRoot, root } = this.options;
     if (!safeExistingDirectory(vaultRoot, root, "recovery")) return usage;
     for (const entry of await fs.promises.readdir(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
@@ -94,11 +94,11 @@ export class RecoveryStorage {
       }
       if (!hasSnapshot) continue;
       usage.pathCount++;
-      const value = await metadata.readPathAsync(directory);
+      const value = await this.options.metadata.readPathAsync(directory);
       if (!value) continue;
       try {
-        usage.paths.add(normalizePath(value));
-      } catch {}
+        usage.paths.add(this.options.normalizePath(value));
+      } catch { /* Best-effort cleanup. */ }
     }
     return usage;
   }
@@ -130,12 +130,12 @@ export class RecoveryStorage {
               fs.unlinkSync(absolute);
             }
           }
-        } catch {}
+        } catch { /* Best-effort cleanup. */ }
       }
       try {
         const remaining = fs.readdirSync(directory);
         if (!remaining.some(isRecoverySnapshotName)) {
-          try { fs.unlinkSync(path.join(directory, RECOVERY_PATH_FILE)); } catch {}
+          try { fs.unlinkSync(path.join(directory, RECOVERY_PATH_FILE)); } catch { /* Best-effort cleanup. */ }
         }
         if (fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
       } catch {
@@ -171,12 +171,12 @@ export class RecoveryStorage {
               await fs.promises.unlink(absolute);
             }
           }
-        } catch {}
+        } catch { /* Best-effort cleanup. */ }
       }
       try {
         const remaining = await fs.promises.readdir(directory);
         if (!remaining.some(isRecoverySnapshotName)) {
-          try { await fs.promises.unlink(path.join(directory, RECOVERY_PATH_FILE)); } catch {}
+          try { await fs.promises.unlink(path.join(directory, RECOVERY_PATH_FILE)); } catch { /* Best-effort cleanup. */ }
         }
         if ((await fs.promises.readdir(directory)).length === 0) await fs.promises.rmdir(directory);
       } catch {

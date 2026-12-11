@@ -1,9 +1,8 @@
-import type { App } from "obsidian";
 import { t } from "./i18n.js";
 import { localDate, type TaskItem } from "./flareData.js";
 import { TaskService } from "./flareServices.js";
-import { FlareView, TASKS_VIEW_TYPE, openFlareView } from "./flareViewBase.js";
-import { TaskModal } from "./flareViewModals.js";
+import { FlareView, TASKS_VIEW_TYPE } from "./flareViewBase.js";
+import { TaskModal, confirmDestructive } from "./flareViewModals.js";
 
 export class FlareTasksView extends FlareView {
   private query = "";
@@ -17,9 +16,9 @@ export class FlareTasksView extends FlareView {
     this.contentEl.empty();
     const service = new TaskService(this.app);
     const tasks = await service.list();
-    if (!(await this.stillCurrent(seq))) return;
+    if (!this.stillCurrent(seq)) return;
     const open = tasks.filter((task) => !task.done);
-    const actions = document.createElement("div");
+    const actions = this.contentEl.createDiv();
     const add = actions.createEl("button", { text: t("tasks.add"), cls: "flareins-primary" });
     add.onclick = () => new TaskModal(this.app, null, async (draft) => {
       await service.add(draft);
@@ -58,7 +57,8 @@ export class FlareTasksView extends FlareView {
     for (const task of tasks) {
       const due = task.deadline ?? task.scheduled;
       const key = task.done ? "done" : !due ? "unscheduled" : due < today ? "overdue" : due === today ? "today" : "upcoming";
-      groups.get(key)!.push(task);
+      const group = groups.get(key);
+      if (group) group.push(task);
     }
     for (const [key, label] of [
       ["overdue", t("tasks.overdue")], ["today", t("tasks.today")], ["upcoming", t("tasks.upcoming")],
@@ -67,7 +67,7 @@ export class FlareTasksView extends FlareView {
       const items = groups.get(key) ?? [];
       if (items.length === 0) continue;
       const section = body.createDiv({ cls: "flareins-section" });
-      section.createEl("div", { text: `${label} · ${items.length}`, cls: "flareins-section-label" });
+      section.createDiv({ text: `${label} · ${items.length}`, cls: "flareins-section-label" });
       for (const task of items.sort(taskSort)) {
         rows.push({ row: this.taskRow(section, task), task });
       }
@@ -103,26 +103,27 @@ export class FlareTasksView extends FlareView {
     };
     const main = row.createDiv({ cls: "flareins-row-main" });
     const titleLine = main.createDiv({ cls: "flareins-task-title-line" });
-    if (task.priority) titleLine.createEl("span", { text: task.priority, cls: "flareins-priority" });
-    titleLine.createEl("span", { text: task.title, cls: `flareins-task-title${task.done ? " is-done" : ""}` });
+    if (task.priority) titleLine.createSpan({ text: task.priority, cls: "flareins-priority" });
+    titleLine.createSpan({ text: task.title, cls: `flareins-task-title${task.done ? " is-done" : ""}` });
     const meta = [
       task.deadline ? t("tasks.due", { date: task.deadline }) : null,
       task.scheduled ? t("tasks.start", { date: task.scheduled }) : null,
       task.closed ? t("tasks.closed", { date: task.closed }) : null,
       ...task.tags.map((tag) => `#${tag}`),
     ].filter(Boolean).join(" · ");
-    if (meta.length > 0) main.createEl("div", { text: meta, cls: "flareins-meta" });
+    if (meta.length > 0) main.createDiv({ text: meta, cls: "flareins-meta" });
     const actions = row.createDiv({ cls: "flareins-row-actions" });
     this.action(actions, t("common.edit"), () => new TaskModal(this.app, task, async (draft) => {
       await new TaskService(this.app).update(task, draft);
       await this.refresh();
     }).open());
     this.action(actions, t("common.delete"), () => {
-      if (!window.confirm(t("tasks.deleteConfirm", { title: task.title }))) return;
-      void (async () => {
-        await new TaskService(this.app).remove(task);
-        await this.refresh();
-      })();
+      void confirmDestructive(this.app, t("tasks.deleteConfirm", { title: task.title }))
+        .then(async (confirmed) => {
+          if (!confirmed) return;
+          await new TaskService(this.app).remove(task);
+          await this.refresh();
+        });
     }, true);
     return row;
   }

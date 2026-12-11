@@ -79,7 +79,7 @@ export class PairingController {
     const modal = this.activeModal;
     this.activeModal = null;
     if (!modal) return;
-    try { modal.close(); } catch {}
+    try { modal.close(); } catch { /* The modal may already be closed. */ }
   }
 
   dispose(): void {
@@ -186,40 +186,42 @@ export class PairingController {
       let modal: PairingApprovalModal;
       const abort = () => {
         if (this.activeModal === modal) this.activeModal = null;
-        try { modal.close(); } catch {}
+        try { modal.close(); } catch { /* The modal may already be closed. */ }
         resolve(false);
       };
-      modal = new PairingApprovalModal(this.host.app, request, async (approved) => {
-        signal?.removeEventListener("abort", abort);
-        if (this.activeModal === modal) this.activeModal = null;
-        const accepted = approved &&
-          this.host.acceptsPairings() &&
-          !signal?.aborted &&
-          generation === this.generation;
-        this.host.debugLog(`approval result approved=${approved} accepted=${accepted}`);
-        if (accepted) {
-          const settings = this.host.getSettings();
-          const previousDevices = settings.pairedDevices;
-          settings.pairedDevices = [
-            ...settings.pairedDevices.filter((device) => device.clientId !== request.clientId),
-            {
-              clientId: request.clientId,
-              deviceName: request.deviceName,
-              host: request.host,
-              approvedAt: Date.now(),
-            },
-          ];
-          try {
-            await this.host.flushSettings();
-            new Notice(t("pair.deviceApproved"));
-          } catch (error) {
-            settings.pairedDevices = previousDevices;
-            this.host.reportError("save paired device", error);
-            resolve(false);
-            return;
+      modal = new PairingApprovalModal(this.host.app, request, (approved) => {
+        void (async () => {
+          signal?.removeEventListener("abort", abort);
+          if (this.activeModal === modal) this.activeModal = null;
+          const accepted = approved &&
+            this.host.acceptsPairings() &&
+            !signal?.aborted &&
+            generation === this.generation;
+          this.host.debugLog(`approval result approved=${approved} accepted=${accepted}`);
+          if (accepted) {
+            const settings = this.host.getSettings();
+            const previousDevices = settings.pairedDevices;
+            settings.pairedDevices = [
+              ...settings.pairedDevices.filter((device) => device.clientId !== request.clientId),
+              {
+                clientId: request.clientId,
+                deviceName: request.deviceName,
+                host: request.host,
+                approvedAt: Date.now(),
+              },
+            ];
+            try {
+              await this.host.flushSettings();
+              new Notice(t("pair.deviceApproved"));
+            } catch (error) {
+              settings.pairedDevices = previousDevices;
+              this.host.reportError("save paired device", error);
+              resolve(false);
+              return;
+            }
           }
-        }
-        resolve(accepted);
+          resolve(accepted);
+        })();
       });
       this.activeModal = modal;
       signal?.addEventListener("abort", abort, { once: true });

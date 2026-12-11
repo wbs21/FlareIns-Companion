@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mergeRecordFile } from "./recordMerge.js";
 import { incomingWins, localCausalState } from "./lanCausality.js";
 import type { ChunkTransferStore } from "./lanTransfers.js";
-import type { Message, VectorClock } from "./protocol.js";
+import type { Message } from "./protocol.js";
 import { isTextVaultPath } from "./vaultPolicy.js";
 import { MAX_TRANSFER_FILE_BYTES, type VaultSync } from "./vaultSync.js";
 import { compare, merge, type VcStore } from "./vcStore.js";

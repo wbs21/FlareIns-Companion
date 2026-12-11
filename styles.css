@@ -439,8 +439,8 @@
   margin-top: 4px;
 }
 
-.flareins-hidden {
-  display: none !important;
+.flareins-view .flareins-hidden {
+  display: none;
 }
 
 .flareins-section-label-padded {

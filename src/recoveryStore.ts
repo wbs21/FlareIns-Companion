@@ -200,7 +200,7 @@ export class RecoveryStore {
     }
     if (duplicate) {
       this.metadata.writePath(directory, normalized);
-      try { this.metadata.ensure(directory, duplicate, hash); } catch {}
+      try { this.metadata.ensure(directory, duplicate, hash); } catch { /* Best-effort cleanup. */ }
       return readHistoryEntry(this.vaultRoot, directory, duplicate, normalized, this.metadata);
     }
 
@@ -216,9 +216,9 @@ export class RecoveryStore {
       this.metadata.write(directory, id, device, sourceId, hash);
       this.metadata.writePath(directory, normalized);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch {}
-      try { fs.unlinkSync(target); } catch {}
-      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch {}
+      try { fs.unlinkSync(temporary); } catch { /* Best-effort cleanup. */ }
+      try { fs.unlinkSync(target); } catch { /* Best-effort cleanup. */ }
+      try { fs.unlinkSync(path.join(directory, `${id}.json`)); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
     this.storage.trim(directory);
@@ -255,7 +255,7 @@ export class RecoveryStore {
     }
     if (duplicate) {
       await this.metadata.writePathAsync(directory, normalized);
-      try { await this.metadata.ensureAsync(directory, duplicate, hash); } catch {}
+      try { await this.metadata.ensureAsync(directory, duplicate, hash); } catch { /* Best-effort cleanup. */ }
       return await readHistoryEntryAsync(this.vaultRoot, directory, duplicate, normalized, this.metadata);
     }
 
@@ -271,9 +271,9 @@ export class RecoveryStore {
       await this.metadata.writeAsync(directory, id, device, sourceId, hash);
       await this.metadata.writePathAsync(directory, normalized);
     } catch (error) {
-      try { await fs.promises.unlink(temporary); } catch {}
-      try { await fs.promises.unlink(target); } catch {}
-      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch {}
+      try { await fs.promises.unlink(temporary); } catch { /* Best-effort cleanup. */ }
+      try { await fs.promises.unlink(target); } catch { /* Best-effort cleanup. */ }
+      try { await fs.promises.unlink(path.join(directory, `${id}.json`)); } catch { /* Best-effort cleanup. */ }
       throw error;
     }
     await this.storage.trimAsync(directory);

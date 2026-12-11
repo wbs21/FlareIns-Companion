@@ -30,7 +30,7 @@ export class UdpRateLimiter {
       if (now - bucket.startedAt >= this.windowMs) this.recent.delete(address);
     }
     while (this.recent.size > this.maxSources) {
-      const oldest = this.recent.keys().next().value as string | undefined;
+      const oldest = this.recent.keys().next().value;
       if (oldest === undefined) break;
       this.recent.delete(oldest);
     }

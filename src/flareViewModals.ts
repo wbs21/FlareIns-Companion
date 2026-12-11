@@ -1,5 +1,6 @@
 import { Modal, Notice, Setting, type App } from "obsidian";
 import { t } from "./i18n.js";
+import { markDestructive } from "./obsidianCompat.js";
 import {
   formatAmount,
   localDate,
@@ -104,4 +105,53 @@ export class AccountModal extends Modal {
 
 function validDate(value: string): string | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : undefined;
+}
+
+
+/** Reusable confirm dialog for destructive actions; window.confirm is discouraged in Obsidian. */
+class ConfirmModal extends Modal {
+  private settled = false;
+
+  constructor(
+    app: App,
+    private readonly message: string,
+    private readonly resolve: (confirmed: boolean) => void,
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.titleEl.setText(t("common.delete"));
+    this.contentEl.createEl("p", { text: this.message });
+    new Setting(this.contentEl)
+      .addButton((button) =>
+        button.setButtonText(t("common.close")).onClick(() => this.finish(false))
+      )
+      .addButton((button) =>
+        markDestructive(button.setButtonText(t("common.delete")))
+          .setCta()
+          .onClick(() => this.finish(true))
+      );
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+    if (!this.settled) {
+      this.settled = true;
+      this.resolve(false);
+    }
+  }
+
+  private finish(confirmed: boolean): void {
+    if (this.settled) return;
+    this.settled = true;
+    this.resolve(confirmed);
+    this.close();
+  }
+}
+
+export function confirmDestructive(app: App, message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    new ConfirmModal(app, message, resolve).open();
+  });
 }

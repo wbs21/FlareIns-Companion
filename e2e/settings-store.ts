@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import { normalizeSettings, SettingsStore } from "../src/settingsStore.js";
 import type { FlareInsSettings } from "../src/settingsSchema.js";
 
@@ -36,7 +37,7 @@ const store = new SettingsStore({
   saveData: async (value) => {
     activeWrites++;
     maxActiveWrites = Math.max(maxActiveWrites, activeWrites);
-    await new Promise((resolve) => setTimeout(resolve, 8));
+    await new Promise((resolve) => scheduleTimeout(resolve, 8));
     writes.push(value);
     activeWrites--;
   },

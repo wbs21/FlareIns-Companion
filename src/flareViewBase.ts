@@ -97,8 +97,8 @@ export abstract class FlareView extends ItemView {
     this.renderTabs(this.getViewType());
     const header = this.contentEl.createDiv({ cls: "flareins-header" });
     const text = header.createDiv({ cls: "flareins-header-text" });
-    text.createEl("div", { text: title, cls: "flareins-title" });
-    text.createEl("div", { text: subtitle, cls: "flareins-subtitle" });
+    text.createDiv({ text: title, cls: "flareins-title" });
+    text.createDiv({ text: subtitle, cls: "flareins-subtitle" });
     if (actions) {
       actions.addClass("flareins-header-actions");
       header.appendChild(actions);
@@ -108,8 +108,8 @@ export abstract class FlareView extends ItemView {
 
   protected empty(title: string, detail?: string): HTMLElement {
     const box = this.contentEl.createDiv({ cls: "flareins-empty" });
-    box.createEl("div", { text: title, cls: "flareins-empty-title" });
-    if (detail) box.createEl("div", { text: detail, cls: "flareins-empty-detail" });
+    box.createDiv({ text: title, cls: "flareins-empty-title" });
+    if (detail) box.createDiv({ text: detail, cls: "flareins-empty-detail" });
     return box;
   }
 
@@ -149,7 +149,7 @@ export abstract class FlareView extends ItemView {
 
   protected stat(parent: HTMLElement, label: string, value: string): void {
     const box = parent.createDiv({ cls: "flareins-stat" });
-    box.createEl("div", { text: label, cls: "flareins-stat-label" });
-    box.createEl("div", { text: value, cls: "flareins-stat-value" });
+    box.createDiv({ text: label, cls: "flareins-stat-label" });
+    box.createDiv({ text: value, cls: "flareins-stat-value" });
   }
 }

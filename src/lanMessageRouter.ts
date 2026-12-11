@@ -11,6 +11,7 @@ export interface LanRouterDependencies {
   sync: VaultSync;
   vc: VcStore;
   recovery: RecoveryStore;
+  configDir: string;
   syncRecoveryHistory: boolean;
 }
 
@@ -20,7 +21,7 @@ export class LanMessageRouter {
   private readonly files: LanFileRoutes;
 
   constructor(private readonly dependencies: LanRouterDependencies) {
-    this.lists = new LanListRoutes(dependencies.sync, dependencies.vc);
+    this.lists = new LanListRoutes(dependencies.sync, dependencies.vc, dependencies.configDir);
     this.files = new LanFileRoutes(dependencies.sync, dependencies.vc);
   }
 

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { setInterval as scheduleInterval } from "node:timers";
 import { LanServer } from "../src/lanServer.js";
 
 /**
@@ -22,6 +23,7 @@ const lan = new LanServer({
   syncCode: process.env.FLAREINS_E2E_CODE ?? "secret-code",
   deviceName: process.env.FLAREINS_E2E_NAME,
   vaultRoot: vault,
+  configDir: "e2e-config",
   pairing: {
     isTrusted: () => true,
     requestApproval: async () => true,
@@ -31,4 +33,4 @@ const lan = new LanServer({
 
 await lan.start();
 console.log("[server] READY files=", lan.fileCount);
-setInterval(() => {}, 60_000);
+scheduleInterval(() => {}, 60_000);

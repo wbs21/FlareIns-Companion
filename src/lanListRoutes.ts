@@ -21,6 +21,7 @@ export class LanListRoutes {
   constructor(
     private readonly sync: VaultSync,
     private readonly vc: VcStore,
+    private readonly configDir: string,
   ) {}
 
   async handle(
@@ -114,7 +115,7 @@ export class LanListRoutes {
         vc: this.vc.meta(file.path)?.vc,
       }));
     const tombstones = this.vc.list()
-      .filter((meta) => meta.state === "deleted" && isSyncableVaultPath(meta.path))
+      .filter((meta) => meta.state === "deleted" && isSyncableVaultPath(meta.path, this.configDir))
       .map((meta) => ({
         path: meta.path,
         hash: "",
