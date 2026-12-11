@@ -73,10 +73,9 @@ export class PairingQrModal extends Modal {
     contentEl.empty();
     contentEl.createEl("h2", { text: t("pair.title") });
     contentEl.createEl("p", { text: t("pair.instructions") });
-    let svg = "";
+    let dataUrl = "";
     try {
-      svg = await QRCode.toString(this.url, {
-        type: "svg",
+      dataUrl = await QRCode.toDataURL(this.url, {
         width: 320,
         margin: 2,
         errorCorrectionLevel: "M",
@@ -86,8 +85,10 @@ export class PairingQrModal extends Modal {
       return;
     }
     if (this.closed) return;
-    const image = contentEl.createDiv();
-    image.innerHTML = svg;
+    contentEl.createEl("img", {
+      cls: "flareins-pairing-qr",
+      attr: { src: dataUrl, alt: t("pair.title") },
+    });
     contentEl.createEl("p", { text: `${this.host}:${this.port} · ${this.device}` });
     new Setting(contentEl).addButton((button) =>
       button.setButtonText(t("pair.copyLink")).onClick(async () => {

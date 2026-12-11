@@ -438,3 +438,20 @@
   color: var(--text-faint);
   margin-top: 4px;
 }
+
+.flareins-hidden {
+  display: none !important;
+}
+
+.flareins-section-label-padded {
+  padding: 10px 16px 4px;
+}
+
+.flareins-pairing-qr {
+  display: block;
+  margin: 12px auto;
+  width: 320px;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}

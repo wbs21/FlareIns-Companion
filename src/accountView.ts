@@ -67,7 +67,7 @@ export class FlareAccountView extends FlareView {
       line.createEl("span", { text: category, cls: "flareins-bar-label" });
       const track = line.createDiv({ cls: "flareins-bar-track" });
       const fill = track.createDiv({ cls: "flareins-bar-fill" });
-      fill.style.width = `${Math.max(4, (value / max) * 100)}%`;
+      fill.setCssProps({ width: `${Math.max(4, (value / max) * 100)}%` });
       line.createEl("span", { text: formatAmount(value), cls: "flareins-bar-value" });
     }
   }
@@ -84,7 +84,7 @@ export class FlareAccountView extends FlareView {
       const col = chart.createDiv({ cls: "flareins-trend-col" });
       const barWrap = col.createDiv({ cls: "flareins-trend-bar-wrap" });
       const bar = barWrap.createDiv({ cls: `flareins-trend-bar${month === this.month ? " is-active" : ""}` });
-      bar.style.height = `${Math.max(3, (totals[index] / max) * 100)}%`;
+      bar.setCssProps({ height: `${Math.max(3, (totals[index] / max) * 100)}%` });
       bar.title = `${month}: ${formatAmount(totals[index])}`;
       col.createEl("span", { text: month.slice(5), cls: "flareins-trend-label" });
     });
@@ -96,24 +96,23 @@ export class FlareAccountView extends FlareView {
       this.query = value;
       apply();
     });
-    const label = this.contentEl.createEl("div", { text: t("account.records"), cls: "flareins-section-label" });
-    label.style.padding = "10px 16px 4px";
+    this.contentEl.createEl("div", { text: t("account.records"), cls: "flareins-section-label flareins-section-label-padded" });
     const list = this.contentEl.createDiv({ cls: "flareins-list" });
     const rows: Array<{ row: HTMLElement; record: AccountRecord }> = [];
     const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
     for (const record of sorted) rows.push({ row: this.accountRow(list, record), record });
     const noMatch = this.empty(t("account.noMatch"), t("account.noMatchDetail"));
-    noMatch.style.display = "none";
+    noMatch.toggleClass("flareins-hidden", true);
     const apply = () => {
       const needle = this.query.trim().toLowerCase();
       let visible = 0;
       for (const { row, record } of rows) {
         const text = `${record.category} ${record.note} ${record.date} ${formatAmount(record.amountCents)}`.toLowerCase();
         const show = needle.length === 0 || text.includes(needle);
-        row.style.display = show ? "" : "none";
+        row.toggleClass("flareins-hidden", !show);
         if (show) visible++;
       }
-      noMatch.style.display = visible === 0 ? "" : "none";
+      noMatch.toggleClass("flareins-hidden", visible !== 0);
     };
     apply();
   }

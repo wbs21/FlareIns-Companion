@@ -221,7 +221,7 @@ export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHo
       leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
       await leaf.setViewState({ type, active: true });
     }
-    workspace.revealLeaf(leaf);
+    await workspace.revealLeaf(leaf);
   }
 
   private updateStatus(status: string): void {

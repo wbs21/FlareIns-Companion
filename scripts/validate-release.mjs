@@ -33,6 +33,9 @@ if (!/^[a-z-]+$/.test(manifest.id) || manifest.id.endsWith("plugin") || manifest
 if (manifest.name.length === 0 || manifest.author.length === 0) {
   fail("manifest name and author are required");
 }
+if (/\bobsidian\b/i.test(manifest.description)) {
+  fail("manifest description must not include the word Obsidian");
+}
 if (manifest.description.length > 250 || !manifest.description.endsWith(".")) {
   fail("manifest description must be at most 250 characters and end with a period");
 }

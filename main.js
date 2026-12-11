@@ -3710,10 +3710,9 @@ var PairingQrModal = class extends import_obsidian2.Modal {
     contentEl.empty();
     contentEl.createEl("h2", { text: t("pair.title") });
     contentEl.createEl("p", { text: t("pair.instructions") });
-    let svg = "";
+    let dataUrl = "";
     try {
-      svg = await import_browser.default.toString(this.url, {
-        type: "svg",
+      dataUrl = await import_browser.default.toDataURL(this.url, {
         width: 320,
         margin: 2,
         errorCorrectionLevel: "M"
@@ -3723,8 +3722,10 @@ var PairingQrModal = class extends import_obsidian2.Modal {
       return;
     }
     if (this.closed) return;
-    const image = contentEl.createDiv();
-    image.innerHTML = svg;
+    contentEl.createEl("img", {
+      cls: "flareins-pairing-qr",
+      attr: { src: dataUrl, alt: t("pair.title") }
+    });
     contentEl.createEl("p", { text: `${this.host}:${this.port} \xB7 ${this.device}` });
     new import_obsidian2.Setting(contentEl).addButton(
       (button) => button.setButtonText(t("pair.copyLink")).onClick(async () => {
@@ -8029,7 +8030,7 @@ async function openFlareView(app, type) {
     leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
     await leaf.setViewState({ type, active: true });
   }
-  workspace.revealLeaf(leaf);
+  await workspace.revealLeaf(leaf);
 }
 var FlareView = class extends import_obsidian5.ItemView {
   refreshTimer;
@@ -8466,7 +8467,7 @@ var FlareTasksView = class extends FlareView {
       }
     }
     const noMatch = this.empty(t("tasks.noMatch"), t("tasks.noMatchDetail"));
-    noMatch.style.display = "none";
+    noMatch.toggleClass("flareins-hidden", true);
     const apply = () => {
       const needle = this.query.trim().toLowerCase();
       let visible = 0;
@@ -8474,10 +8475,10 @@ var FlareTasksView = class extends FlareView {
         const matchesQuery = needle.length === 0 || `${task.title} ${task.tags.join(" ")} ${task.file}`.toLowerCase().includes(needle);
         const matchesFilter = this.filter === "all" || (this.filter === "open" ? !task.done : task.done);
         const show = matchesQuery && matchesFilter;
-        row.style.display = show ? "" : "none";
+        row.toggleClass("flareins-hidden", !show);
         if (show) visible++;
       }
-      noMatch.style.display = visible === 0 ? "" : "none";
+      noMatch.toggleClass("flareins-hidden", visible !== 0);
     };
     apply();
   }
@@ -8670,7 +8671,7 @@ var FlareAccountView = class extends FlareView {
       line.createEl("span", { text: category, cls: "flareins-bar-label" });
       const track = line.createDiv({ cls: "flareins-bar-track" });
       const fill = track.createDiv({ cls: "flareins-bar-fill" });
-      fill.style.width = `${Math.max(4, value / max * 100)}%`;
+      fill.setCssProps({ width: `${Math.max(4, value / max * 100)}%` });
       line.createEl("span", { text: formatAmount(value), cls: "flareins-bar-value" });
     }
   }
@@ -8685,7 +8686,7 @@ var FlareAccountView = class extends FlareView {
       const col = chart.createDiv({ cls: "flareins-trend-col" });
       const barWrap = col.createDiv({ cls: "flareins-trend-bar-wrap" });
       const bar = barWrap.createDiv({ cls: `flareins-trend-bar${month === this.month ? " is-active" : ""}` });
-      bar.style.height = `${Math.max(3, totals[index] / max * 100)}%`;
+      bar.setCssProps({ height: `${Math.max(3, totals[index] / max * 100)}%` });
       bar.title = `${month}: ${formatAmount(totals[index])}`;
       col.createEl("span", { text: month.slice(5), cls: "flareins-trend-label" });
     });
@@ -8696,24 +8697,23 @@ var FlareAccountView = class extends FlareView {
       this.query = value;
       apply();
     });
-    const label = this.contentEl.createEl("div", { text: t("account.records"), cls: "flareins-section-label" });
-    label.style.padding = "10px 16px 4px";
+    this.contentEl.createEl("div", { text: t("account.records"), cls: "flareins-section-label flareins-section-label-padded" });
     const list = this.contentEl.createDiv({ cls: "flareins-list" });
     const rows = [];
     const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
     for (const record2 of sorted) rows.push({ row: this.accountRow(list, record2), record: record2 });
     const noMatch = this.empty(t("account.noMatch"), t("account.noMatchDetail"));
-    noMatch.style.display = "none";
+    noMatch.toggleClass("flareins-hidden", true);
     const apply = () => {
       const needle = this.query.trim().toLowerCase();
       let visible = 0;
       for (const { row, record: record2 } of rows) {
         const text = `${record2.category} ${record2.note} ${record2.date} ${formatAmount(record2.amountCents)}`.toLowerCase();
         const show = needle.length === 0 || text.includes(needle);
-        row.style.display = show ? "" : "none";
+        row.toggleClass("flareins-hidden", !show);
         if (show) visible++;
       }
-      noMatch.style.display = visible === 0 ? "" : "none";
+      noMatch.toggleClass("flareins-hidden", visible !== 0);
     };
     apply();
   }
@@ -8911,7 +8911,7 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
       leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
       await leaf.setViewState({ type, active: true });
     }
-    workspace.revealLeaf(leaf);
+    await workspace.revealLeaf(leaf);
   }
   updateStatus(status) {
     this.status = status;

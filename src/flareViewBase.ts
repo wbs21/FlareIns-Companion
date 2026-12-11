@@ -20,7 +20,7 @@ export async function openFlareView(app: App, type: string): Promise<void> {
     leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
     await leaf.setViewState({ type, active: true });
   }
-  workspace.revealLeaf(leaf);
+  await workspace.revealLeaf(leaf);
 }
 
 export abstract class FlareView extends ItemView {

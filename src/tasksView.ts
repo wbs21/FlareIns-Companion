@@ -73,7 +73,7 @@ export class FlareTasksView extends FlareView {
       }
     }
     const noMatch = this.empty(t("tasks.noMatch"), t("tasks.noMatchDetail"));
-    noMatch.style.display = "none";
+    noMatch.toggleClass("flareins-hidden", true);
 
     const apply = () => {
       const needle = this.query.trim().toLowerCase();
@@ -83,10 +83,10 @@ export class FlareTasksView extends FlareView {
           `${task.title} ${task.tags.join(" ")} ${task.file}`.toLowerCase().includes(needle);
         const matchesFilter = this.filter === "all" || (this.filter === "open" ? !task.done : task.done);
         const show = matchesQuery && matchesFilter;
-        row.style.display = show ? "" : "none";
+        row.toggleClass("flareins-hidden", !show);
         if (show) visible++;
       }
-      noMatch.style.display = visible === 0 ? "" : "none";
+      noMatch.toggleClass("flareins-hidden", visible !== 0);
     };
     apply();
   }
