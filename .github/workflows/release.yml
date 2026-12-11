@@ -38,6 +38,7 @@ jobs:
           subject-path: |
             main.js
             manifest.json
+            styles.css
 
       - name: Publish GitHub release
         env:
@@ -47,4 +48,4 @@ jobs:
             --title "FlareIns Companion $GITHUB_REF_NAME" \
             --generate-notes \
             --verify-tag \
-            main.js manifest.json
+            main.js manifest.json styles.css
