@@ -14,16 +14,11 @@ export function resolvedDeviceName(input?: string): string {
   return `${DEVICE_PREFIX}${base}`;
 }
 
-function isUnsafeNameChar(char: string): boolean {
-  if (char === ".") return true;
-  const code = char.codePointAt(0) ?? 0;
-  return code < 0x20 || code === 0x7f;
-}
-
 function sanitizeDeviceName(value: string): string {
-  let cleaned = "";
-  for (const char of value) cleaned += isUnsafeNameChar(char) ? "-" : char;
-  return cleaned.replace(/\s+/g, " ").trim();
+  return value
+    .replace(/[.\u0000-\u001f\u007f]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function truncateUtf8(value: string, maxBytes: number): string {

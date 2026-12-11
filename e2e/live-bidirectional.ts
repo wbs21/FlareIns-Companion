@@ -1,4 +1,3 @@
-import { log } from "./log.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -21,7 +20,7 @@ const queue: Message[] = [];
 const waiters: Array<(message: Message) => void> = [];
 
 socket.on("data", (chunk) => {
-  for (const raw of decoder.push(chunk)) {
+  for (const raw of decoder.push(chunk as Buffer)) {
     const message = raw as Message;
     const waiter = waiters.shift();
     if (waiter) waiter(message);
@@ -96,17 +95,17 @@ try {
   if (deleted.type !== "fileDeleteResult") throw new Error("delete failed");
   assert.equal(deleted.deleted, true);
 
-  const conflictBytes = Buffer.from(fs.readFileSync(nodePath.join(vault, conflict.conflictPath)));
+  const conflictBytes = Buffer.from(fs.readFileSync(nodePath.join(vault, conflict.conflictPath!)));
   const deletedConflict = await request({
     type: "fileDelete",
-    path: conflict.conflictPath,
+    path: conflict.conflictPath!,
     baseHash: createHash("sha256").update(conflictBytes).digest("hex"),
   });
   assert.equal(deletedConflict.type, "fileDeleteResult");
   if (deletedConflict.type !== "fileDeleteResult") throw new Error("conflict cleanup failed");
   assert.equal(deletedConflict.deleted, true);
 
-  log("live bidirectional smoke: OK");
+  console.log("live bidirectional smoke: OK");
 } finally {
   socket.destroy();
 }

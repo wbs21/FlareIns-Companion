@@ -1,4 +1,3 @@
-import { log } from "./log.js";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import dgram from "node:dgram";
@@ -6,10 +5,6 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import {
-  clearTimeout as clearNodeTimeout,
-  setTimeout as setNodeTimeout,
-} from "node:timers";
 import {
   CAPABILITY_AAD,
   CAPABILITY_ATTACHMENTS,
@@ -36,14 +31,22 @@ import { LanServer } from "../src/lanServer.js";
 import { AuthRateLimiter } from "../src/rateLimiter.js";
 import { validateSyncCode } from "../src/syncCode.js";
 import { MAX_TRANSFER_FILE_BYTES, VaultSync } from "../src/vaultSync.js";
+import {
+  isExcludedVaultPath,
+  isMarkdownVaultPath,
+  isSyncableVaultPath,
+} from "../src/vaultPolicy.js";
 
 const syncCode = "binary-e2e-code";
 const port = Number(process.env.FLAREINS_E2E_PORT ?? 18185);
 const discoveryPort = Number(process.env.FLAREINS_E2E_DISCOVERY_PORT ?? 18186);
 const vault = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-binary-e2e-"));
-const contract = JSON.parse(
-  fs.readFileSync(path.join(process.cwd(), "contract", "lan-protocol-vectors.json"), "utf8"),
-) as {
+const contractPath = [
+  path.join(process.cwd(), "contract", "lan-protocol-vectors.json"),
+  path.join(process.cwd(), "..", "contract", "lan-protocol-vectors.json"),
+].find((candidate) => fs.existsSync(candidate));
+if (!contractPath) throw new Error("contract/lan-protocol-vectors.json not found");
+const contract = JSON.parse(fs.readFileSync(contractPath, "utf8")) as {
   protocolVersion: number;
   code: string;
   sessionKeyBase64: string;
@@ -127,8 +130,20 @@ assert.equal(largeMessages.length, 1);
 assert.ok(largeMessages[0]?.type === "error" && largeMessages[0].detail.length === largeDetail.length);
 fs.mkdirSync(path.join(vault, "attachments"), { recursive: true });
 fs.mkdirSync(path.join(vault, "journals"), { recursive: true });
+fs.mkdirSync(path.join(vault, "Projects"), { recursive: true });
+fs.mkdirSync(path.join(vault, "Data"), { recursive: true });
+fs.mkdirSync(path.join(vault, ".obsidian"), { recursive: true });
 fs.writeFileSync(path.join(vault, "journals/2026-11-29.md"), "- hello ^abc123\n");
 fs.writeFileSync(path.join(vault, "attachments/sample.bin"), attachmentBytes);
+fs.writeFileSync(path.join(vault, "Projects/plan.md"), "# Plan\n");
+fs.writeFileSync(path.join(vault, "Data/table.csv"), "a,b\n");
+fs.writeFileSync(path.join(vault, ".obsidian/workspace.json"), "{}");
+assert.equal(isSyncableVaultPath("Projects/plan.md"), true);
+assert.equal(isSyncableVaultPath("Data/table.csv"), true);
+assert.equal(isExcludedVaultPath(".obsidian/workspace.json"), true);
+assert.equal(isExcludedVaultPath("Projects/.trash/old.md"), true);
+assert.equal(isMarkdownVaultPath("Projects/PLAN.MD"), true);
+assert.equal(isMarkdownVaultPath("Data/table.csv"), false);
 const outside = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-outside-"));
 fs.writeFileSync(path.join(outside, "secret.md"), "outside secret");
 let symlinkCreated = false;
@@ -172,14 +187,14 @@ await server.start();
 
 const discovered = await new Promise<{ name: string; port: number }>((resolve, reject) => {
   const socket = dgram.createSocket("udp4");
-  const timer = setNodeTimeout(() => {
+  const timer = setTimeout(() => {
     socket.close();
     reject(new Error("discovery timeout"));
   }, 2000);
   socket.on("message", (message) => {
     const payload = JSON.parse(message.toString("utf8")) as { name?: string };
     if (payload.name !== "FlareIns on E2E Studio") return;
-    clearNodeTimeout(timer);
+    clearTimeout(timer);
     socket.close();
     resolve(payload as { name: string; port: number });
   });
@@ -200,7 +215,7 @@ async function openClient(capabilities: string[]) {
   const queue: Message[] = [];
   const waiters: Array<(message: Message) => void> = [];
   socket.on("data", (chunk) => {
-    for (const raw of decoder.push(chunk)) {
+    for (const raw of decoder.push(chunk as Buffer)) {
       const message = raw as Message;
       const waiter = waiters.shift();
       if (waiter) waiter(message);
@@ -240,13 +255,13 @@ async function openClient(capabilities: string[]) {
 try {
   await new Promise<void>((resolve, reject) => {
     const socket = net.createConnection({ host: "127.0.0.1", port });
-    const timer = setNodeTimeout(() => {
+    const timer = setTimeout(() => {
       socket.destroy();
       reject(new Error("wrong-code connection was not closed"));
     }, 2000);
     socket.on("error", () => {});
     socket.on("close", () => {
-      clearNodeTimeout(timer);
+      clearTimeout(timer);
       resolve();
     });
     socket.on("connect", () => {
@@ -271,6 +286,11 @@ try {
   const attachment = list.entries.find((entry) => entry.path === "attachments/sample.bin");
   assert.ok(attachment);
   assert.equal(attachment.binary, true);
+  assert.ok(list.entries.find((entry) => entry.path === "Projects/plan.md"));
+  const csv = list.entries.find((entry) => entry.path === "Data/table.csv");
+  assert.ok(csv);
+  assert.equal(csv.binary, true);
+  assert.equal(list.entries.some((entry) => entry.path.startsWith(".obsidian/")), false);
   if (symlinkCreated) {
     assert.equal(
       list.entries.some((entry) => entry.path === "attachments/secret-link.md"),
@@ -321,7 +341,7 @@ try {
   replaySocket.on("error", () => {});
   replaySocket.on("data", (chunk) => {
     try {
-      for (const raw of replayDecoder.push(chunk)) {
+      for (const raw of replayDecoder.push(chunk as Buffer)) {
         const message = raw as Message;
         const waiter = replayWaiters.shift();
         if (waiter) waiter(message);
@@ -363,7 +383,7 @@ try {
   replaySocket.write(pingFrame);
   await Promise.race([
     replayClosed,
-    new Promise((_, reject) => setNodeTimeout(
+    new Promise((_, reject) => setTimeout(
       () => reject(new Error("replayed frame was accepted")),
       2000,
     )),
@@ -449,11 +469,9 @@ try {
   if (conflict.type !== "fileUploadResult") throw new Error("missing conflict result");
   assert.equal(conflict.accepted, false);
   assert.ok(conflict.conflictPath);
-  assert.match(conflict.conflictPath, /^journals\/from-mobile-conflict-\d{8}-\d{6}\.json$/);
+  assert.match(conflict.conflictPath!, /^\.flareins\/conflicts\/journals\/from-mobile-conflict-\d{8}-\d{6}\.json$/);
   assert.equal(fs.readFileSync(path.join(vault, "journals/from-mobile.md"), "utf8"), replacementText);
-  const conflictCopy = JSON.parse(fs.readFileSync(path.join(vault, conflict.conflictPath), "utf8")) as {
-    type?: unknown; sourcePath?: unknown; encoding?: unknown; content?: unknown;
-  };
+  const conflictCopy = JSON.parse(fs.readFileSync(path.join(vault, conflict.conflictPath!), "utf8"));
   assert.equal(conflictCopy.type, "flareins-conflict");
   assert.equal(conflictCopy.sourcePath, "journals/from-mobile.md");
   assert.equal(conflictCopy.encoding, "utf8");
@@ -519,6 +537,29 @@ try {
   assert.equal(concurrentUpload.type, "fileUploadResult");
   assert.ok(concurrentUpload.type === "fileUploadResult" && !concurrentUpload.accepted);
   assert.ok(concurrentUpload.conflictPath);
+
+  const recordPath = "FlareIns/tasks/inbox.org";
+  fs.mkdirSync(path.join(vault, "FlareIns/tasks"), { recursive: true });
+  fs.writeFileSync(path.join(vault, recordPath), "* TODO desktop task\n");
+  const recordList = await causal.request({ type: "requestFileList" });
+  assert.equal(recordList.type, "fileList");
+  const mobileTask = "* TODO mobile task\n";
+  const mobileTaskHash = createHash("sha256").update(mobileTask).digest("hex");
+  const mergedRecord = await causal.request({
+    type: "fileUpload",
+    path: recordPath,
+    content: mobileTask,
+    hash: mobileTaskHash,
+    mtime: Date.now(),
+    vc: { phone: 1 },
+  });
+  assert.equal(mergedRecord.type, "fileUploadResult");
+  if (mergedRecord.type !== "fileUploadResult") throw new Error("missing record merge result");
+  assert.equal(mergedRecord.accepted, true);
+  assert.equal(mergedRecord.conflictPath, undefined);
+  const mergedRecordText = fs.readFileSync(path.join(vault, recordPath), "utf8");
+  assert.ok(mergedRecordText.includes("desktop task"));
+  assert.ok(mergedRecordText.includes("mobile task"));
 
   const staleDelete = await causal.request({
     type: "fileDelete",
@@ -697,7 +738,7 @@ try {
 
   const serverInternals = server as unknown as {
     rateLimiter: AuthRateLimiter;
-    sockets: Set<net.Socket>;
+    connections: { size: number };
   };
   for (let i = 0; i < 5; i++) serverInternals.rateLimiter.recordFailure("127.0.0.1");
   for (let i = 0; i < 3; i++) {
@@ -705,8 +746,8 @@ try {
     blocked.on("error", () => {});
     await new Promise<void>((resolve) => blocked.once("close", resolve));
   }
-  await new Promise((resolve) => setNodeTimeout(resolve, 0));
-  assert.equal(serverInternals.sockets.size, 0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(serverInternals.connections.size, 0);
 
   const lingering = net.createConnection({ host: "127.0.0.1", port });
   await new Promise<void>((resolve, reject) => {
@@ -715,16 +756,16 @@ try {
   });
   const closed = new Promise<void>((resolve) => lingering.once("close", () => resolve()));
   await server.stop();
-  let stopTimer: ReturnType<typeof setNodeTimeout> | undefined;
+  let stopTimer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       closed,
       new Promise<never>((_, reject) => {
-        stopTimer = setNodeTimeout(() => reject(new Error("server stop left a socket open")), 2000);
+        stopTimer = setTimeout(() => reject(new Error("server stop left a socket open")), 2000);
       }),
     ]);
   } finally {
-    if (stopTimer !== undefined) clearNodeTimeout(stopTimer);
+    if (stopTimer !== undefined) clearTimeout(stopTimer);
   }
 
   const dynamicServer = new LanServer({
@@ -772,7 +813,7 @@ try {
     const pairWaiters: Array<(message: Message) => void> = [];
     const pairSocket = net.createConnection({ host: "127.0.0.1", port: pairServer.port });
     pairSocket.on("data", (chunk) => {
-      for (const raw of pairDecoder.push(chunk)) {
+      for (const raw of pairDecoder.push(chunk as Buffer)) {
         const message = raw as Message;
         const waiter = pairWaiters.shift();
         if (waiter) waiter(message);
@@ -850,7 +891,7 @@ try {
     }, sessionKey("")));
     await Promise.race([
       legacyClosed,
-      new Promise((_, reject) => setNodeTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("empty-code handshake was accepted")), 2000)),
     ]);
     assert.equal(legacyBytes, 0);
 
@@ -866,17 +907,17 @@ try {
     kidSocket.on("error", () => {});
     await new Promise<void>((resolve) => kidSocket.once("connect", resolve));
     const kidHello = new Promise<Message>((resolve, reject) => {
-      const timer = setNodeTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
+      const timer = setTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
       kidSocket.on("data", (chunk) => {
         try {
-          const messages = kidDecoder.push(chunk) as Message[];
+          const messages = kidDecoder.push(chunk as Buffer) as Message[];
           if (messages.length > 0) {
-            clearNodeTimeout(timer);
+            clearTimeout(timer);
             resolve(messages[0]);
           }
         } catch (error) {
-          clearNodeTimeout(timer);
-          reject(error instanceof Error ? error : new Error(String(error)));
+          clearTimeout(timer);
+          reject(error);
         }
       });
     });
@@ -892,7 +933,7 @@ try {
   } finally {
     await emptyCodeServer.stop();
   }
-  log("binary sync e2e: OK");
+  console.log("binary sync e2e: OK");
 } finally {
   await server.stop();
   fs.rmSync(vault, { recursive: true, force: true });

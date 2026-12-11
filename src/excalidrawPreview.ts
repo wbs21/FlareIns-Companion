@@ -96,17 +96,17 @@ export class ExcalidrawPreviewGenerator {
       fs.writeFileSync(temporary, svg, "utf8");
       replaceFileSync(temporary, absolute);
     } catch (error) {
-      try { fs.unlinkSync(temporary); } catch { /* ignore */ }
+      try { fs.unlinkSync(temporary); } catch {}
       throw error;
     }
     return previewPath;
   }
 
-  delete(relativePath: string): void {
+  async delete(relativePath: string): Promise<void> {
     if (!isExcalidrawPath(relativePath)) return;
     try {
       const preview = this.resolve(previewPathFor(relativePath));
-      if (fs.existsSync(preview)) fs.unlinkSync(preview);
+      await fs.promises.unlink(preview);
     } catch {
       // Preview cleanup is best effort.
     }
@@ -324,18 +324,9 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function stripInvalidXmlChars(value: string): string {
-  let cleaned = "";
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    const isAllowedControl = code === 0x09 || code === 0x0a || code === 0x0d;
-    if (code >= 0x20 || isAllowedControl) cleaned += char;
-  }
-  return cleaned;
-}
-
 function escapeXml(value: string): string {
-  return stripInvalidXmlChars(value)
+  return value
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

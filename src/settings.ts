@@ -1,321 +1,156 @@
-import { Notice, PluginSettingTab, Setting, requireApiVersion } from "obsidian";
-import type { SettingDefinitionItem } from "obsidian";
-import type FlareInsPlugin from "../main.js";
+import { Notice, PluginSettingTab, Setting } from "obsidian";
+import type { App, Plugin } from "obsidian";
+import { t } from "./i18n.js";
 
-export interface PairedDevice {
-  clientId: string;
-  deviceName: string;
-  host: string;
-  approvedAt: number;
-  /** Assigned at first approval; makes discovery and trust survive code expiry. */
-  permanentKey?: string;
-}
+import {
+  DEFAULT_SETTINGS,
+  isSyncCodeExpired,
+  type FlareInsSettings,
+  type PairedDevice,
+} from "./settingsSchema.js";
 
-export interface FlareInsSettings {
-  deviceName: string;
-  syncCode: string;
-  autoStart: boolean;
-  syncRecoveryHistory: boolean;
-  generateExcalidrawPreviews: boolean;
-  debugLogging: boolean;
-  pairedDevices: PairedDevice[];
-  /** Epoch millis; 0 means the code never expires (legacy installs). */
-  syncCodeIssuedAt: number;
-  syncCodeExpiresAt: number;
-  /** Last TCP port the LAN server listened on; reused for reconnects. */
-  lanPort: number;
-  blockedDevices: string[];
-}
+export {
+  DEFAULT_SETTINGS,
+  isSyncCodeExpired,
+  type FlareInsSettings,
+  type PairedDevice,
+} from "./settingsSchema.js";
 
-export const DEFAULT_SETTINGS: FlareInsSettings = {
-  deviceName: "",
-  syncCode: "",
-  autoStart: true,
-  syncRecoveryHistory: false,
-  generateExcalidrawPreviews: true,
-  debugLogging: false,
-  pairedDevices: [],
-  syncCodeIssuedAt: 0,
-  syncCodeExpiresAt: 0,
-  lanPort: 0,
-  blockedDevices: [],
-};
-
-export function isSyncCodeExpired(settings: FlareInsSettings, now = Date.now()): boolean {
-  return settings.syncCodeExpiresAt > 0 && now >= settings.syncCodeExpiresAt;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+/** Narrow contract between the settings UI and the plugin composition root. */
+export interface FlareInsSettingsHost {
+  readonly app: App;
+  getSettings(): FlareInsSettings;
+  openPairingQr(): Promise<void>;
+  scheduleSettingsSave(restartLan?: boolean): void;
+  saveSettings(restartLan?: boolean): Promise<void>;
+  refreshExcalidrawPreviews(): Promise<void>;
+  lanStatus(): string;
+  onStatusChange(listener: (status: string) => void): () => void;
 }
 
 export class FlareInsSettingTab extends PluginSettingTab {
   private removeStatusListener: (() => void) | undefined;
 
-  constructor(private readonly plugin: FlareInsPlugin) {
-    super(plugin.app, plugin);
+  constructor(plugin: Plugin, private readonly host: FlareInsSettingsHost) {
+    super(host.app, plugin);
   }
 
-  /**
-   * Declarative settings support for Obsidian 1.13+. The same rendering helpers
-   * are used by display() on older versions, so the plugin keeps its 1.5.0
-   * minimum while remaining fully searchable on current releases.
-   */
-  getSettingDefinitions(): SettingDefinitionItem[] {
-    const items: SettingDefinitionItem[] = [
-      {
-        name: "Pair a phone",
-        desc: "Show a QR code. Scan it in FlareIns → Notes sync. The code expires in 5 minutes.",
-        render: (setting) => this.renderPairing(setting),
-      },
-      {
-        name: "Device name",
-        desc: "Name shown on the phone during nearby device discovery.",
-        render: (setting) => this.renderDeviceName(setting),
-      },
-      {
-        name: "Auto-start on load",
-        desc: "Start the LAN server when Obsidian opens, including after QR pairing.",
-        render: (setting) => this.renderAutoStart(setting),
-      },
-      {
-        name: "Sync recovery history",
-        desc: "Share bounded page snapshots with the paired phone. Takes effect on the next connection.",
-        render: (setting) => this.renderRecoveryHistory(setting),
-      },
-      {
-        name: "Generate Excalidraw SVG previews",
-        desc: "Store lightweight SVG previews under attachments/excalidraw-previews.",
-        render: (setting) => this.renderExcalidrawPreviews(setting),
-      },
-      {
-        name: "Debug logging",
-        desc: "Write troubleshooting details to flareins.log in the plugin folder. Disabled by default.",
-        render: (setting) => this.renderDebugLogging(setting),
-      },
-    ];
-
-    if (this.plugin.settings.pairedDevices.length > 0) {
-      items.push({
-        name: "Paired devices",
-        desc: `${this.plugin.settings.pairedDevices.length} confirmed device(s)`,
-        searchable: false,
-      });
-      for (const device of this.plugin.settings.pairedDevices) {
-        items.push({
-          name: device.deviceName,
-          desc: device.host,
-          render: (setting) => this.renderPairedDevice(setting, device),
-        });
-      }
-    }
-
-    if (this.plugin.settings.blockedDevices.length > 0) {
-      items.push({
-        name: "Blocked devices",
-        desc: "Removed devices must pair again with a new QR code.",
-        searchable: false,
-      });
-      for (const id of [...this.plugin.settings.blockedDevices]) {
-        items.push({
-          name: id,
-          render: (setting) => this.renderBlockedDevice(setting, id),
-        });
-      }
-    }
-
-    items.push({
-      name: "Status",
-      desc: this.plugin.lanStatus(),
-      render: (setting) => this.renderStatus(setting),
-    });
-
-    return items;
-  }
-
-  /** Fallback used by Obsidian versions before declarative settings (1.13). */
   display(): void {
-    this.renderLegacy();
-  }
-
-  private renderLegacy(): void {
     const { containerEl } = this;
+    const settings = this.host.getSettings();
     this.removeStatusListener?.();
     this.removeStatusListener = undefined;
     containerEl.empty();
 
-    this.renderPairing(
-      new Setting(containerEl)
-        .setName("Pair a phone")
-        .setDesc("Show a QR code. Scan it in FlareIns → Notes sync. The code expires in 5 minutes.")
-    );
-    this.renderDeviceName(
-      new Setting(containerEl)
-        .setName("Device name")
-        .setDesc("Name shown on the phone during nearby device discovery.")
-    );
-    this.renderAutoStart(
-      new Setting(containerEl)
-        .setName("Auto-start on load")
-        .setDesc("Start the LAN server when Obsidian opens, including after QR pairing.")
-    );
-    this.renderRecoveryHistory(
-      new Setting(containerEl)
-        .setName("Sync recovery history")
-        .setDesc("Share bounded page snapshots with the paired phone. Takes effect on the next connection.")
-    );
-    this.renderExcalidrawPreviews(
-      new Setting(containerEl)
-        .setName("Generate Excalidraw SVG previews")
-        .setDesc("Store lightweight SVG previews under attachments/excalidraw-previews.")
-    );
-    this.renderDebugLogging(
-      new Setting(containerEl)
-        .setName("Debug logging")
-        .setDesc("Write troubleshooting details to flareins.log in the plugin folder. Disabled by default.")
-    );
+    new Setting(containerEl)
+      .setName(t("settings.pairPhone"))
+      .setDesc(t("settings.pairDesc"))
+      .addButton((button) =>
+        button
+          .setButtonText(t("settings.showQr"))
+          .setCta()
+          .onClick(() => void this.host.openPairingQr())
+      );
 
-    if (this.plugin.settings.pairedDevices.length > 0) {
+    new Setting(containerEl)
+      .setName(t("settings.deviceName"))
+      .setDesc(t("settings.deviceNameDesc"))
+      .addText((text) =>
+        text
+          .setPlaceholder(t("settings.hostname"))
+          .setValue(settings.deviceName)
+          .onChange((value) => {
+            settings.deviceName = value;
+            this.host.scheduleSettingsSave(true);
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(t("settings.autoStart"))
+      .setDesc(t("settings.autoStartDesc"))
+      .addToggle((toggle) =>
+        toggle.setValue(settings.autoStart).onChange(async (value) => {
+          settings.autoStart = value;
+          await this.host.saveSettings();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName(t("settings.history"))
+      .setDesc(t("settings.historyDesc"))
+      .addToggle((toggle) =>
+        toggle.setValue(settings.syncRecoveryHistory).onChange(async (value) => {
+          settings.syncRecoveryHistory = value;
+          await this.host.saveSettings(true);
+        })
+      );
+
+    new Setting(containerEl)
+      .setName(t("settings.excalidraw"))
+      .setDesc(t("settings.excalidrawDesc"))
+      .addToggle((toggle) =>
+        toggle.setValue(settings.generateExcalidrawPreviews).onChange(async (value) => {
+          settings.generateExcalidrawPreviews = value;
+          await this.host.saveSettings();
+          if (value) void this.host.refreshExcalidrawPreviews();
+        })
+      );
+
+    if (settings.pairedDevices.length > 0) {
       new Setting(containerEl)
-        .setName("Paired devices")
-        .setDesc(`${this.plugin.settings.pairedDevices.length} confirmed device(s)`);
-      for (const device of this.plugin.settings.pairedDevices) {
-        this.renderPairedDevice(
-          new Setting(containerEl)
-            .setName(device.deviceName)
-            .setDesc(device.host),
-          device,
+        .setName(t("settings.pairedDevices"))
+        .setDesc(t("settings.pairedCount", { count: settings.pairedDevices.length }));
+      for (const device of settings.pairedDevices) {
+        new Setting(containerEl)
+          .setName(device.deviceName)
+          .setDesc(device.host)
+          .addButton((button) =>
+            button
+              .setButtonText(t("settings.remove"))
+              .setWarning()
+              .onClick(async () => {
+                const previousDevices = settings.pairedDevices.map((item) => ({ ...item }));
+                const previousBlocked = [...settings.blockedDevices];
+                settings.pairedDevices = settings.pairedDevices
+                  .filter((item) => item.clientId !== device.clientId);
+                settings.blockedDevices = [...previousBlocked, device.clientId];
+                try {
+                  await this.host.saveSettings(true);
+                  this.display();
+                } catch (error) {
+                  settings.pairedDevices = previousDevices;
+                  settings.blockedDevices = previousBlocked;
+                  new Notice(`FlareIns: failed to save paired devices: ${String((error as Error).message ?? error)}`);
+                }
+              })
+          );
+      }
+    }
+
+    if (settings.blockedDevices.length > 0) {
+      new Setting(containerEl)
+        .setName(t("settings.blockedDevices"))
+        .setDesc(t("settings.blockedDesc"));
+      for (const id of [...settings.blockedDevices]) {
+        new Setting(containerEl).setName(id).addButton((button) =>
+          button.setButtonText(t("settings.unblock")).onClick(async () => {
+            const previousBlocked = [...settings.blockedDevices];
+            settings.blockedDevices = settings.blockedDevices
+              .filter((item) => item !== id);
+            try {
+              await this.host.saveSettings(true);
+              this.display();
+            } catch (error) {
+              settings.blockedDevices = previousBlocked;
+              new Notice(`FlareIns: failed to save blocked devices: ${String((error as Error).message ?? error)}`);
+            }
+          })
         );
       }
     }
 
-    if (this.plugin.settings.blockedDevices.length > 0) {
-      new Setting(containerEl)
-        .setName("Blocked devices")
-        .setDesc("Removed devices must pair again with a new QR code.");
-      for (const id of [...this.plugin.settings.blockedDevices]) {
-        this.renderBlockedDevice(new Setting(containerEl).setName(id), id);
-      }
-    }
-
-    this.renderStatus(new Setting(containerEl).setName("Status").setDesc(this.plugin.lanStatus()));
-  }
-
-  private refreshSettings(): void {
-    if (requireApiVersion("1.13.0")) this.update();
-    else this.renderLegacy();
-  }
-
-  private renderPairing(setting: Setting): void {
-    setting.addButton((button) =>
-      button
-        .setButtonText("Show pairing QR")
-        .setCta()
-        .onClick(() => void this.plugin.openPairingQr())
-    );
-  }
-
-  private renderDeviceName(setting: Setting): void {
-    setting.addText((text) =>
-      text
-        .setPlaceholder("computer hostname")
-        .setValue(this.plugin.settings.deviceName)
-        .onChange((value) => {
-          this.plugin.settings.deviceName = value;
-          this.plugin.scheduleSettingsSave(true);
-        })
-    );
-  }
-
-  private renderAutoStart(setting: Setting): void {
-    setting.addToggle((toggle) =>
-      toggle.setValue(this.plugin.settings.autoStart).onChange(async (value) => {
-        this.plugin.settings.autoStart = value;
-        await this.plugin.saveSettings();
-      })
-    );
-  }
-
-  private renderRecoveryHistory(setting: Setting): void {
-    setting.addToggle((toggle) =>
-      toggle.setValue(this.plugin.settings.syncRecoveryHistory).onChange(async (value) => {
-        this.plugin.settings.syncRecoveryHistory = value;
-        await this.plugin.saveSettings(true);
-      })
-    );
-  }
-
-  private renderExcalidrawPreviews(setting: Setting): void {
-    setting.addToggle((toggle) =>
-      toggle.setValue(this.plugin.settings.generateExcalidrawPreviews).onChange(async (value) => {
-        this.plugin.settings.generateExcalidrawPreviews = value;
-        await this.plugin.saveSettings();
-        if (value) void this.plugin.refreshExcalidrawPreviews();
-      })
-    );
-  }
-
-  private renderDebugLogging(setting: Setting): void {
-    setting.addToggle((toggle) =>
-      toggle.setValue(this.plugin.settings.debugLogging).onChange(async (value) => {
-        this.plugin.settings.debugLogging = value;
-        await this.plugin.saveSettings();
-      })
-    );
-  }
-
-  private renderPairedDevice(setting: Setting, device: PairedDevice): void {
-    setting.addButton((button) => {
-      this.styleDestructive(button);
-      return button
-        .setButtonText("Remove")
-        .onClick(async () => {
-          const previousDevices = this.plugin.settings.pairedDevices;
-          const previousBlocked = this.plugin.settings.blockedDevices;
-          this.plugin.settings.pairedDevices = this.plugin.settings.pairedDevices
-            .filter((item) => item.clientId !== device.clientId);
-          this.plugin.settings.blockedDevices = [...previousBlocked, device.clientId];
-          try {
-            await this.plugin.saveSettings();
-            this.plugin.scheduleSettingsSave(true);
-            this.refreshSettings();
-          } catch (error) {
-            this.plugin.settings.pairedDevices = previousDevices;
-            this.plugin.settings.blockedDevices = previousBlocked;
-            new Notice(`FlareIns: failed to save paired devices: ${errorMessage(error)}`);
-          }
-        });
-    });
-  }
-
-  private renderBlockedDevice(setting: Setting, id: string): void {
-    setting.addButton((button) =>
-      button.setButtonText("Unblock").onClick(async () => {
-        this.plugin.settings.blockedDevices = this.plugin.settings.blockedDevices
-          .filter((item) => item !== id);
-        await this.plugin.saveSettings();
-        this.plugin.scheduleSettingsSave(true);
-        this.refreshSettings();
-      })
-    );
-  }
-
-  private styleDestructive(button: { setDestructive?: () => unknown; setClass(cls: string): unknown }): void {
-    if (typeof button.setDestructive === "function") button.setDestructive();
-    else button.setClass("mod-warning");
-  }
-
-  private renderStatus(setting: Setting): () => void {
-    this.removeStatusListener?.();
-    setting.setDesc(this.plugin.lanStatus());
-    const remove = this.plugin.onStatusChange((value) => {
-      setting.setDesc(value);
-    });
-    this.removeStatusListener = remove;
-    return () => {
-      remove();
-      if (this.removeStatusListener === remove) this.removeStatusListener = undefined;
-    };
+    const status = new Setting(containerEl).setName(t("settings.status")).setDesc(this.host.lanStatus());
+    this.removeStatusListener = this.host.onStatusChange((value) => status.setDesc(value));
   }
 
   hide(): void {

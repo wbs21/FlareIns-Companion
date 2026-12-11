@@ -10,10 +10,11 @@ FlareIns Companion 安装说明
 2. 在 vault 根目录创建：
      <你的 vault>/.obsidian/plugins/flareins-companion/
 
-3. 把插件发布包中的以下文件复制到该目录：
+3. 把压缩包里的以下文件复制到该目录：
      main.js
      manifest.json
      versions.json
+     styles.css
 
 4. 启动 Obsidian → 设置 → 第三方插件 → 启用 "FlareIns Companion"。
 
@@ -24,5 +25,4 @@ FlareIns Companion 安装说明
    不需要输入连接码、IP 或端口。
    插件会记住上次使用的局域网端口；端口被占用时会自动改用空闲端口。
 
-插件只在本机与同一局域网内工作，不连接云端，也不需要账号。
-当前版本只包含局域网同步，不包含远程搜索或 rqmd 二进制。
+当前版本包含全仓库局域网同步，以及 Tasks、Check-ins、Accounting 三个 FlareIns 视图。

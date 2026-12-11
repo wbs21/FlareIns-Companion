@@ -1,28 +1,36 @@
 # FlareIns Companion
 
-FlareIns Companion syncs notes and attachments between Obsidian on your desktop and the FlareIns mobile app over an encrypted connection on your local network. It does not use a cloud service or require an account.
+FlareIns Companion is the desktop side of FlareIns for Obsidian. It contains the
+encrypted full-vault LAN sync service and native Tasks, Check-ins and Accounting
+views. Search stays on the phone; the plugin intentionally rejects search messages.
 
-This repository contains the complete plugin source and the built `main.js` required by Obsidian.
+This repository is the standalone source for the Obsidian plugin and also commits
+the built `main.js` so users can install it without a build step.
 
 ## Features
 
-- Encrypted, bidirectional sync for Markdown files and `attachments/`
-- QR-only pairing with a five-minute temporary code
-- Bonjour/mDNS and local UDP discovery on the same LAN
-- Remembered LAN port with automatic fallback to a free port
-- Per-address authentication rate limiting and explicit trusted-device approval
+- Bonjour/mDNS and LocalSend-style UDP device discovery
+- QR-only pairing: the desktop shows a 5-minute code, the phone scans it
+- A remembered LAN port, with an OS-assigned free port as fallback
+- Per-address authentication rate limiting and trusted-device confirmation
 - HKDF-SHA256 session keys and AES-256-GCM framed messages
-- Prefix and hash checks, resumable transfers, and visible conflict copies
-- Deletion backups under `.flareins/sync-trash/`
-- Optional bounded recovery history and Excalidraw SVG previews
-- Desktop-only plugin using Obsidian's Node.js APIs (`isDesktopOnly: true`)
+- Full-vault file sync, not just Markdown
+- Task, check-in and accounting record merges with stable ids
+- Shared record tombstones, first-sync confirmation and deterministic conflict handling
+- Native Tasks, Check-ins and Accounting views in the Obsidian sidebar
+- Heartbeat keepalive and file-level resume after disconnects
+- Text transfer for Markdown, Org and JSON; binary attachments when enabled
+- Hidden conflict copies under `.flareins/conflicts/`
+- Deletion backups under the hidden `.flareins/sync-trash/` directory
+- Local-only operation with no account or cloud service
 
 ## Requirements
 
 - Obsidian desktop 1.5.0 or later
 - The FlareIns mobile app
 - Both devices connected to the same local network
-- A firewall rule that permits the observed TCP port and local discovery traffic when prompted by the operating system
+- A firewall rule that permits the observed TCP port and local discovery traffic
+  when prompted by the operating system
 
 ## Installation
 
@@ -37,111 +45,96 @@ After FlareIns Companion has been accepted into the Obsidian Community directory
 ### Manual installation
 
 1. Close Obsidian.
-2. Create `<your-vault>/<config-folder>/plugins/flareins-companion/`. The configuration folder is `.obsidian` unless you changed Obsidian's configuration folder setting.
-3. Copy `main.js` and `manifest.json` into that folder. If you are using the packaged ZIP, you may also copy `versions.json`.
-4. Reopen Obsidian and enable **FlareIns Companion** under **Community plugins**.
+2. Create `<your-vault>/<config-folder>/plugins/flareins-companion/`. The
+   configuration folder is `.obsidian` unless you changed Obsidian's
+   configuration folder setting.
+3. Copy `main.js`, `manifest.json`, `versions.json` and `styles.css` from this
+   repository (or from `flareins-companion-<version>.zip`) into that directory.
+4. Start Obsidian, open **Settings → Community plugins**, and enable
+   **FlareIns Companion**.
 
-The plugin folder name must be `flareins-companion` because it matches the plugin ID.
-
-## Pairing
+## QR pairing
 
 1. Open **Settings → FlareIns Companion → Show pairing QR**.
-2. In FlareIns on the phone, open **Notes → Notes sync → Scan QR**.
-3. Confirm the new device in Obsidian when prompted.
+2. The plugin picks a private LAN address, starts the server if needed, and
+   generates a short-lived pairing code.
+3. In FlareIns on the phone: **Notes → Notes sync → Scan QR**.
+4. After a successful pairing the temporary code is cleared. The phone keeps a
+   per-device permanent key and reconnects automatically on the same LAN.
 
-After pairing, the phone stores a per-device permanent key and can reconnect when both devices are on the same LAN. The temporary QR code expires after five minutes.
+The QR contains `flareins://pair?v=1&host=…&port=…&name=…&code=…`. The code is
+valid for five minutes and is never the long-term credential. The plugin id is
+`flareins-companion`; installations from the earlier `flareins-vault` identity
+are not migrated.
 
-## Network and vault access
+## Protocol
 
-FlareIns Companion is local-first. It does not contact an internet service, does not use a cloud relay, and does not include telemetry or advertising.
+| Item | Value |
+| --- | --- |
+| Service type | `_flareins._tcp` |
+| Key derivation | HKDF-SHA256(temporary QR code or permanent key, salt=`flareins-lan-v1`, info=`session-key`, 32B) |
+| Encryption | AES-256-GCM frames with a 4-byte big-endian length prefix |
+| Messaging | hello / helloResponse / pairRequest / pairResult / ping / pong / requestFileList / fileList / fileRequest / fileContent / fileUpload / fileDelete / error |
+| Replay protection | `replay-v1`: per-connection nonces plus direction/sequence-bound AAD |
+| Large vaults | `paged-list-v1`: `requestFileListPaged` pages with a short-lived snapshot cursor |
+| Attachments | non-text files are included when the client advertises `attachments-v1` |
+| QR payload | `flareins://pair?v=1&host=<private IPv4>&port=<port>&name=<device>&code=<temporary code>` |
 
-To sync on the LAN, starting the companion:
+The wire protocol is shared with the Android app. Treat
+`contract/lan-protocol-vectors.json` and `contract/record-merge-vectors.json` as
+cross-language contracts: any change must be coordinated with the Android side
+and verified by the contract tests.
 
-- Opens a TCP listener on `0.0.0.0` using the last remembered port or an operating-system-assigned free port.
-- Advertises `_flareins._tcp` through mDNS on UDP port 5353.
-- Listens for FlareIns discovery messages on UDP port 53319 and the local multicast group `224.0.0.167`.
-- Places only a private IPv4 address, port, device name, and short-lived pairing code in the QR payload.
-
-The plugin reads and writes files **only inside the selected Obsidian vault**, including:
-
-- Markdown notes and `attachments/`
-- `.flareins/` metadata, vector-clock state, recovery snapshots, and deletion backups
-- `attachments/excalidraw-previews/` when preview generation is enabled
-- `<vault.configDir>/plugins/flareins-companion/flareins.log` only when **Debug logging** is enabled
-
-Debug logging is disabled by default. When enabled, the local log may include device names, device IDs, and LAN addresses to help troubleshoot a connection; it is never uploaded by the plugin.
-
-### Why these permissions are needed
-
-- Native filesystem APIs are used for encrypted binary transfers, atomic file replacement, resumable writes, and recovery snapshots. Every synchronization path is resolved against the configured vault root and validated to reject path traversal and symbolic links; the plugin does not browse the rest of the computer.
-- The vault is enumerated only to build the encrypted file index that the paired phone receives. The index is not sent anywhere else.
-- The clipboard is written only when you choose **Copy pairing link** in the pairing dialog.
-
-## Security
-
-- The temporary QR code is valid for five minutes and is not the long-term credential.
-- Paired devices receive a per-device key. Unknown devices require confirmation inside Obsidian.
-- Five failed authentication attempts from one address within five minutes block that address for 60 seconds.
-- Session keys use HKDF-SHA256; messages use AES-256-GCM with a four-byte length prefix.
-- Replay protection binds each frame to its nonce, direction, and sequence number.
-- A single transferred file is limited to 64 MB. Vault scans and transfer reads use asynchronous filesystem I/O.
-- Conflicts produce visible conflict copies instead of silently overwriting notes.
-- Search is intentionally not included; search-related messages are rejected.
-
-## Build from source
-
-Requirements: Node.js 20 or later and npm.
+## Build
 
 ```bash
 npm ci
 npm run build
 ```
 
-`npm run build` type-checks the TypeScript source and writes the Obsidian bundle to `main.js`.
+`npm run build` regenerates `main.js`, refreshes `dist/`, and writes a
+platform-neutral bundle named `flareins-companion-<version>.zip` in this
+directory. macOS and Windows use the same files.
 
-Other useful commands:
+## End-to-end checks
 
 ```bash
-npm test          # build and run the end-to-end checks
-npm run package   # build and create dist/flareins-companion-<version>.zip
+npm test
 npm run release:check
 ```
 
-The packaged ZIP contains files for manual installation and is written under `dist/`, which is not committed.
+`npm test` covers the settings and VC stores, history and Excalidraw preview
+handling, mDNS/discovery, key ids, record merges, view data parsing, Flare
+services, pairing codes, the cross-language record-merge contract, and binary
+sync.
 
-## Release for Obsidian
+For a phone test on the same Wi-Fi network, start a standalone desktop peer:
 
-1. Update the version in `package.json`.
-2. Run `npm version <x.y.z> --no-git-tag-version` so `manifest.json` and `versions.json` stay in sync.
-3. Run `npm ci`, `npm test`, and `npm run release:check`.
-4. Commit the source and the rebuilt root `main.js`.
-5. Create and push a Git tag whose name **exactly** matches the manifest version, without a `v` prefix. For example:
+```bash
+npm run device:server
+```
 
-   ```bash
-   git tag -a 0.8.6 -m "0.8.6"
-   git push origin 0.8.6
-   ```
+Use connection code `devicelan4826` on the phone. The harness prints its
+temporary vault path and accepts the first phone without an Obsidian modal.
+For a real device test, run `adb reverse tcp:18190 tcp:18190` and point the
+phone at `127.0.0.1:18190` when using a USB-connected test device.
 
-The workflow in `.github/workflows/release.yml` builds the plugin and creates a draft GitHub release with these required binary attachments:
+## Current scope
 
-- `main.js`
-- `manifest.json`
+- Search is intentionally not part of this plugin; all `query` messages are rejected.
+- The plugin exposes no search API, index process or native search binary.
+- Unknown devices require explicit approval in Obsidian and are persisted in the trusted-device list.
+- Five failed authentication attempts within five minutes block the source address for 60 seconds.
+- mDNS/UDP discovery failures are reported in server status; reconnecting discovers the newly assigned port automatically.
+- Discovery advertises only the live short-lived code tag; permanent keys are never broadcast.
+- Large vault manifests are paged with a 60-second server snapshot cursor.
+- Replay protection uses per-connection nonces plus direction/sequence-bound AAD.
+- Recovery history is limited to 20 snapshots per path, 256 paths and 256 MiB in total, retained for seven days.
+- Excalidraw preview generation bounds compressed input, output size, element count and total points; LZString output is capped while decompressing.
+- `isDesktopOnly: true`
 
-Publish the draft after reviewing it. Obsidian downloads the release whose tag matches `manifest.json`. Do not upload only the automatically generated source archive.
+## Versioning
 
-## Submitting to the Community directory
-
-1. Push the repository to a public GitHub repository.
-2. Publish the GitHub release described above.
-3. Sign in at <https://community.obsidian.md> with an Obsidian account.
-4. Connect the GitHub account that owns the repository.
-5. Select **Plugins → New plugin**, enter the repository URL, and submit it for review.
-6. Address any automated review findings by publishing a new version.
-
-The plugin ID `flareins-companion` must remain unchanged after publication.
-
-## License
-
-FlareIns Companion is released under the MIT License. See [LICENSE](LICENSE).
-
-Bundled third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Keep `manifest.json`, `package.json`, `package-lock.json` and `versions.json` in
+sync on every plugin release. Run `npm run release:check` before tagging or
+uploading a release.

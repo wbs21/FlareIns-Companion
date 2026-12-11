@@ -1,6 +1,4 @@
-import { log } from "./log.js";
 import fs from "node:fs";
-import { setInterval as setNodeInterval } from "node:timers";
 import { LanServer } from "../src/lanServer.js";
 
 /**
@@ -28,9 +26,9 @@ const lan = new LanServer({
     isTrusted: () => true,
     requestApproval: async () => true,
   },
-  onChange: (s) => log("[server]", s),
+  onChange: (s) => console.log("[server]", s),
 });
 
 await lan.start();
-log("[server] READY files=", lan.fileCount);
-setNodeInterval(() => {}, 60_000);
+console.log("[server] READY files=", lan.fileCount);
+setInterval(() => {}, 60_000);

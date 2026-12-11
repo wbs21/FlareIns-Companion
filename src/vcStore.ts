@@ -1,7 +1,7 @@
-import { clearTimer, setTimer, type TimerHandle } from "./timers.js";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { VectorClock } from "./protocol.js";
+import { replaceFileSync } from "./pathSafety.js";
 
 interface Stored {
   metas: Record<string, { vc: VectorClock; state: "live" | "deleted"; hash: string }>;
@@ -12,7 +12,7 @@ interface Stored {
 export class VcStore {
   private state: Stored;
   private readonly file: string;
-  private saveTimer: TimerHandle | null = null;
+  private saveTimer: NodeJS.Timeout | null = null;
   private dirty = false;
 
   constructor(configDir: string) {
@@ -56,7 +56,7 @@ export class VcStore {
   private saveSoon(): void {
     this.dirty = true;
     if (this.saveTimer) return;
-    this.saveTimer = setTimer(() => {
+    this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
       if (!this.dirty) return;
       this.dirty = false;
@@ -72,22 +72,23 @@ export class VcStore {
   /** Writes any pending causal metadata; called when the LAN server stops. */
   flush(): void {
     if (this.saveTimer) {
-      clearTimer(this.saveTimer);
+      clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
     if (!this.dirty) return;
-    this.dirty = false;
     this.save();
+    this.dirty = false;
   }
 
   private save(): void {
-    const temp = `${this.file}.tmp`;
+    const temporary = `${this.file}.${process.pid}.tmp`;
     mkdirSyncSafe(dirname(this.file));
-    writeFileSync(temp, JSON.stringify(this.state), "utf8");
     try {
-      renameSync(temp, this.file);
-    } catch {
-      writeFileSync(this.file, JSON.stringify(this.state), "utf8");
+      writeFileSync(temporary, JSON.stringify(this.state), "utf8");
+      replaceFileSync(temporary, this.file);
+    } catch (error) {
+      try { unlinkSync(temporary); } catch {}
+      throw error;
     }
   }
 

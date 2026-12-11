@@ -7,6 +7,7 @@ const bundleName = `flareins-companion-${manifest.version}.zip`;
 const files = [
   "main.js",
   "manifest.json",
+  "styles.css",
   "versions.json",
   "README-INSTALL.txt",
   "LICENSE",
