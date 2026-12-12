@@ -131,7 +131,6 @@ const spyGenerator: PreviewGenerator = {
 const controller = new PreviewController({
   app: {
     vault: {
-      getMarkdownFiles: () => [],
       adapter: {
         read: (filePath: string) => {
           assert.equal(filePath, raceSource);
@@ -157,4 +156,42 @@ assert.equal(deleteCalls, 1, "cleanup must run exactly once after the read settl
 assert.equal(fs.existsSync(racePreviewAbsolute), false, "stale preview must be removed");
 controller.dispose();
 fs.rmSync(raceVault, { recursive: true, force: true });
+
+// refreshAll scans the vault on disk and must only pick up Excalidraw notes.
+const scanVault = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-preview-scan-"));
+fs.mkdirSync(path.join(scanVault, "Drawings"), { recursive: true });
+fs.mkdirSync(path.join(scanVault, "notes"), { recursive: true });
+fs.mkdirSync(path.join(scanVault, ".trash"), { recursive: true });
+fs.writeFileSync(path.join(scanVault, "Drawings/one.excalidraw.md"), markdown, "utf8");
+fs.writeFileSync(path.join(scanVault, "notes/plain.md"), "# Plain note\n", "utf8");
+fs.writeFileSync(path.join(scanVault, ".trash/hidden.excalidraw.md"), markdown, "utf8");
+
+const scanController = new PreviewController({
+  app: {
+    vault: {
+      adapter: {
+        read: (filePath: string) => fs.promises.readFile(path.join(scanVault, filePath), "utf8"),
+      },
+    },
+  } as unknown as App,
+  vaultRoot: scanVault,
+  enabled: () => true,
+});
+
+const expectedPreview = path.join(scanVault, previewPathFor("Drawings/one.excalidraw.md"));
+await scanController.refreshAll();
+for (let i = 0; i < 100 && !fs.existsSync(expectedPreview); i++) {
+  await new Promise((resolve) => scheduleTimeout(resolve, 20));
+}
+assert.equal(fs.existsSync(expectedPreview), true, "refreshAll must generate previews for existing notes");
+await new Promise((resolve) => scheduleTimeout(resolve, 50));
+
+const previewsDir = path.join(scanVault, "attachments/excalidraw-previews");
+const generated = fs.existsSync(previewsDir)
+  ? (fs.readdirSync(previewsDir, { recursive: true }) as string[]).filter((name) => name.endsWith(".svg"))
+  : [];
+assert.deepEqual(generated, [previewPathFor("Drawings/one.excalidraw.md").replace("attachments/excalidraw-previews/", "")]);
+scanController.dispose();
+fs.rmSync(scanVault, { recursive: true, force: true });
+
 console.log("Excalidraw SVG preview checks passed");

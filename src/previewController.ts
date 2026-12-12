@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import { ExcalidrawPreviewGenerator, isExcalidrawPath } from "./excalidrawPreview.js";
+import { listVaultFiles } from "./vaultWalk.js";
 
 /** Narrow generator surface so the queue can be driven by a test double. */
 export interface PreviewGenerator {
@@ -39,11 +40,16 @@ export class PreviewController {
     return this.generator !== null;
   }
 
-  /** Queues every existing Excalidraw note, preserving the original traversal order. */
+  /**
+   * Queues every existing Excalidraw note, preserving the original traversal
+   * order. Paths come from the on-disk vault scan the sync engine uses, so the
+   * two layers always agree on which files exist.
+   */
   async refreshAll(): Promise<void> {
-    if (this.disposed || !this.generator || !this.options.enabled()) return;
-    for (const file of this.options.app.vault.getMarkdownFiles()) {
-      if (isExcalidrawPath(file.path)) this.enqueue(file.path);
+    const root = this.options.vaultRoot;
+    if (this.disposed || !this.generator || !root || !this.options.enabled()) return;
+    for (const filePath of listVaultFiles(root)) {
+      if (isExcalidrawPath(filePath)) this.enqueue(filePath);
     }
   }
 
@@ -91,7 +97,7 @@ export class PreviewController {
   private isCurrent(filePath: string, revision: number): boolean {
     return !this.disposed &&
       this.options.enabled() &&
-      this.revisions.get(filePath) === revision;
+      (this.revisions.get(filePath) ?? 0) === revision;
   }
 
   private enqueue(filePath: string): void {

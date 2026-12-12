@@ -1,4 +1,4 @@
-import { App, Modal, Notice, Setting } from "obsidian";
+import { App, Modal, Setting } from "obsidian";
 import QRCode from "qrcode/lib/browser";
 import { t } from "./i18n.js";
 import type { PairingRequest } from "./lanServer.js";
@@ -90,12 +90,6 @@ export class PairingQrModal extends Modal {
       attr: { src: dataUrl, alt: t("pair.title") },
     });
     contentEl.createEl("p", { text: `${this.host}:${this.port} · ${this.device}` });
-    new Setting(contentEl).addButton((button) =>
-      button.setButtonText(t("pair.copyLink")).onClick(async () => {
-        await navigator.clipboard.writeText(this.url);
-        new Notice(t("pair.linkCopied"));
-      }),
-    );
   }
 
   onClose(): void {

@@ -1571,10 +1571,10 @@ var require_segments = __commonJS({
       const segs = getSegmentsFromString(data, Utils.isKanjiModeEnabled());
       const nodes = buildNodes(segs);
       const graph = buildGraph(nodes, version);
-      const path10 = dijkstra.find_path(graph.map, "start", "end");
+      const path11 = dijkstra.find_path(graph.map, "start", "end");
       const optimizedSegs = [];
-      for (let i = 1; i < path10.length - 1; i++) {
-        optimizedSegs.push(graph.table[path10[i]].node);
+      for (let i = 1; i < path11.length - 1; i++) {
+        optimizedSegs.push(graph.table[path11[i]].node);
       }
       return exports2.fromArray(mergeSegments(optimizedSegs));
     };
@@ -1995,7 +1995,7 @@ var require_svg_tag = __commonJS({
       return str;
     }
     function qrToPath(data, size, margin) {
-      let path10 = "";
+      let path11 = "";
       let moveBy = 0;
       let newRow = false;
       let lineLength = 0;
@@ -2006,19 +2006,19 @@ var require_svg_tag = __commonJS({
         if (data[i]) {
           lineLength++;
           if (!(i > 0 && col > 0 && data[i - 1])) {
-            path10 += newRow ? svgCmd("M", col + margin, 0.5 + row + margin) : svgCmd("m", moveBy, 0);
+            path11 += newRow ? svgCmd("M", col + margin, 0.5 + row + margin) : svgCmd("m", moveBy, 0);
             moveBy = 0;
             newRow = false;
           }
           if (!(col + 1 < size && data[i + 1])) {
-            path10 += svgCmd("h", lineLength);
+            path11 += svgCmd("h", lineLength);
             lineLength = 0;
           }
         } else {
           moveBy++;
         }
       }
-      return path10;
+      return path11;
     }
     exports2.render = function render(qrData, options, cb) {
       const opts = Utils.getOptions(options);
@@ -2026,10 +2026,10 @@ var require_svg_tag = __commonJS({
       const data = qrData.modules.data;
       const qrcodesize = size + opts.margin * 2;
       const bg = !opts.color.light.a ? "" : "<path " + getColorAttrib(opts.color.light, "fill") + ' d="M0 0h' + qrcodesize + "v" + qrcodesize + 'H0z"/>';
-      const path10 = "<path " + getColorAttrib(opts.color.dark, "stroke") + ' d="' + qrToPath(data, size, opts.margin) + '"/>';
+      const path11 = "<path " + getColorAttrib(opts.color.dark, "stroke") + ' d="' + qrToPath(data, size, opts.margin) + '"/>';
       const viewBox = 'viewBox="0 0 ' + qrcodesize + " " + qrcodesize + '"';
       const width = !opts.width ? "" : 'width="' + opts.width + '" height="' + opts.width + '" ';
-      const svgTag = '<svg xmlns="http://www.w3.org/2000/svg" ' + width + viewBox + ' shape-rendering="crispEdges">' + bg + path10 + "</svg>\n";
+      const svgTag = '<svg xmlns="http://www.w3.org/2000/svg" ' + width + viewBox + ' shape-rendering="crispEdges">' + bg + path11 + "</svg>\n";
       if (typeof cb === "function") {
         cb(null, svgTag);
       }
@@ -2143,8 +2143,6 @@ var en = {
   "pair.title": "Pair a phone",
   "pair.instructions": "Open FlareIns \u2192 Notes sync \u2192 Scan QR. This code expires in 5 minutes.",
   "pair.qrError": "Could not render the QR code: {error}",
-  "pair.copyLink": "Copy pairing link",
-  "pair.linkCopied": "Pairing link copied",
   "pair.expired": "FlareIns: pairing code expired \u2014 show a new QR",
   "pair.expiredShort": "FlareIns: pairing code expired",
   "pair.useQr": "FlareIns: use Show pairing QR to pair a phone",
@@ -2280,8 +2278,6 @@ var zhCN = {
   "pair.title": "\u914D\u5BF9\u624B\u673A",
   "pair.instructions": "\u6253\u5F00 FlareIns \u2192 \u7B14\u8BB0\u540C\u6B65 \u2192 \u626B\u63CF\u4E8C\u7EF4\u7801\u3002\u6B64\u7801 5 \u5206\u949F\u540E\u8FC7\u671F\u3002",
   "pair.qrError": "\u65E0\u6CD5\u751F\u6210\u4E8C\u7EF4\u7801\uFF1A{error}",
-  "pair.copyLink": "\u590D\u5236\u914D\u5BF9\u94FE\u63A5",
-  "pair.linkCopied": "\u5DF2\u590D\u5236\u914D\u5BF9\u94FE\u63A5",
   "pair.expired": "FlareIns\uFF1A\u914D\u5BF9\u7801\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u663E\u793A\u4E8C\u7EF4\u7801",
   "pair.expiredShort": "FlareIns\uFF1A\u914D\u5BF9\u7801\u5DF2\u8FC7\u671F",
   "pair.useQr": "FlareIns\uFF1A\u8BF7\u4F7F\u7528\u201C\u663E\u793A\u914D\u5BF9\u4E8C\u7EF4\u7801\u201D\u6765\u914D\u5BF9\u624B\u673A",
@@ -3718,6 +3714,36 @@ function escapeXml(value) {
   return stripControlCharacters(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
+// src/vaultWalk.ts
+var import_node_fs4 = __toESM(require("node:fs"));
+var import_node_path4 = __toESM(require("node:path"));
+function listVaultFiles(root) {
+  const resolvedRoot = import_node_path4.default.resolve(root);
+  const out = [];
+  const pending = [resolvedRoot];
+  while (pending.length > 0) {
+    const dir = pending.pop();
+    let entries;
+    try {
+      entries = import_node_fs4.default.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue;
+      if (entry.isSymbolicLink()) continue;
+      const absolute = import_node_path4.default.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        pending.push(absolute);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      out.push(import_node_path4.default.relative(resolvedRoot, absolute).split(import_node_path4.default.sep).join("/"));
+    }
+  }
+  return out.sort((a, b) => a.localeCompare(b));
+}
+
 // src/previewController.ts
 var PreviewController = class {
   constructor(options) {
@@ -3734,11 +3760,16 @@ var PreviewController = class {
   get available() {
     return this.generator !== null;
   }
-  /** Queues every existing Excalidraw note, preserving the original traversal order. */
+  /**
+   * Queues every existing Excalidraw note, preserving the original traversal
+   * order. Paths come from the on-disk vault scan the sync engine uses, so the
+   * two layers always agree on which files exist.
+   */
   async refreshAll() {
-    if (this.disposed || !this.generator || !this.options.enabled()) return;
-    for (const file of this.options.app.vault.getMarkdownFiles()) {
-      if (isExcalidrawPath(file.path)) this.enqueue(file.path);
+    const root = this.options.vaultRoot;
+    if (this.disposed || !this.generator || !root || !this.options.enabled()) return;
+    for (const filePath of listVaultFiles(root)) {
+      if (isExcalidrawPath(filePath)) this.enqueue(filePath);
     }
   }
   schedule(filePath, immediate = false) {
@@ -3779,7 +3810,7 @@ var PreviewController = class {
     return revision;
   }
   isCurrent(filePath, revision) {
-    return !this.disposed && this.options.enabled() && this.revisions.get(filePath) === revision;
+    return !this.disposed && this.options.enabled() && (this.revisions.get(filePath) ?? 0) === revision;
   }
   enqueue(filePath) {
     const generator = this.generator;
@@ -3875,12 +3906,6 @@ var PairingQrModal = class extends import_obsidian3.Modal {
       attr: { src: dataUrl, alt: t("pair.title") }
     });
     contentEl.createEl("p", { text: `${this.host}:${this.port} \xB7 ${this.device}` });
-    new import_obsidian3.Setting(contentEl).addButton(
-      (button) => button.setButtonText(t("pair.copyLink")).onClick(async () => {
-        await navigator.clipboard.writeText(this.url);
-        new import_obsidian3.Notice(t("pair.linkCopied"));
-      })
-    );
   }
   onClose() {
     if (!this.closed) {
@@ -4168,9 +4193,9 @@ var import_node_timers2 = require("node:timers");
 var import_node_crypto5 = require("node:crypto");
 
 // src/vaultSync.ts
-var import_node_fs7 = __toESM(require("node:fs"));
+var import_node_fs8 = __toESM(require("node:fs"));
 var import_node_crypto4 = require("node:crypto");
-var import_node_path6 = __toESM(require("node:path"));
+var import_node_path7 = __toESM(require("node:path"));
 
 // src/vaultPolicy.ts
 var EXCLUDED_DIRECTORIES = /* @__PURE__ */ new Set([
@@ -4216,7 +4241,7 @@ function isTextVaultPath(relativePath) {
 }
 
 // src/vaultHashIndex.ts
-var import_node_fs4 = __toESM(require("node:fs"));
+var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_crypto3 = require("node:crypto");
 var MAX_TRANSFER_FILE_BYTES = 64 * 1024 * 1024;
 var VaultHashIndex = class {
@@ -4270,22 +4295,22 @@ function isMissingFileError(error) {
 }
 function hashFile(absolute) {
   const hash2 = (0, import_node_crypto3.createHash)("sha256");
-  const fd = import_node_fs4.default.openSync(absolute, "r");
+  const fd = import_node_fs5.default.openSync(absolute, "r");
   const buffer = Buffer.allocUnsafe(64 * 1024);
   try {
     while (true) {
-      const read = import_node_fs4.default.readSync(fd, buffer, 0, buffer.length, null);
+      const read = import_node_fs5.default.readSync(fd, buffer, 0, buffer.length, null);
       if (read <= 0) break;
       hash2.update(buffer.subarray(0, read));
     }
   } finally {
-    import_node_fs4.default.closeSync(fd);
+    import_node_fs5.default.closeSync(fd);
   }
   return hash2.digest("hex");
 }
 async function hashFileAsync(absolute) {
   const hash2 = (0, import_node_crypto3.createHash)("sha256");
-  const handle = await import_node_fs4.default.promises.open(absolute, "r");
+  const handle = await import_node_fs5.default.promises.open(absolute, "r");
   const buffer = Buffer.allocUnsafe(64 * 1024);
   let position = 0;
   try {
@@ -4302,8 +4327,8 @@ async function hashFileAsync(absolute) {
 }
 
 // src/vaultConflicts.ts
-var import_node_fs5 = __toESM(require("node:fs"));
-var import_node_path4 = __toESM(require("node:path"));
+var import_node_fs6 = __toESM(require("node:fs"));
+var import_node_path5 = __toESM(require("node:path"));
 var CONFLICT_TYPE = "flareins-conflict";
 function isConflictPayload(value) {
   if (!value || typeof value !== "object") return false;
@@ -4311,14 +4336,14 @@ function isConflictPayload(value) {
 }
 function isConflictCopy(absolute) {
   try {
-    return isConflictPayload(JSON.parse(import_node_fs5.default.readFileSync(absolute, "utf8")));
+    return isConflictPayload(JSON.parse(import_node_fs6.default.readFileSync(absolute, "utf8")));
   } catch {
     return false;
   }
 }
 async function isConflictCopyAsync(absolute) {
   try {
-    return isConflictPayload(JSON.parse(await import_node_fs5.default.promises.readFile(absolute, "utf8")));
+    return isConflictPayload(JSON.parse(await import_node_fs6.default.promises.readFile(absolute, "utf8")));
   } catch {
     return false;
   }
@@ -4350,10 +4375,10 @@ var VaultConflictStore = class {
       const sourceDirectory = directory === "." ? "" : `${directory}/`;
       const absoluteDirectory = this.host.resolve(`.flareins/conflicts/${sourceDirectory}`);
       const prefix = `${stem}-conflict-`;
-      const candidates = import_node_fs5.default.readdirSync(absoluteDirectory).filter((entry) => entry.startsWith(prefix) && entry.endsWith(".json")).sort().reverse();
+      const candidates = import_node_fs6.default.readdirSync(absoluteDirectory).filter((entry) => entry.startsWith(prefix) && entry.endsWith(".json")).sort().reverse();
       for (const stale of candidates.slice(20)) {
         try {
-          import_node_fs5.default.unlinkSync(import_node_path4.default.join(absoluteDirectory, stale));
+          import_node_fs6.default.unlinkSync(import_node_path5.default.join(absoluteDirectory, stale));
         } catch {
         }
       }
@@ -4368,29 +4393,29 @@ var VaultConflictStore = class {
     const walk = (directory) => {
       let entries;
       try {
-        entries = import_node_fs5.default.readdirSync(directory, { withFileTypes: true });
+        entries = import_node_fs6.default.readdirSync(directory, { withFileTypes: true });
       } catch {
         return;
       }
       for (const entry of entries) {
         if (entry.name.startsWith(".")) continue;
-        const absolute = import_node_path4.default.join(directory, entry.name);
+        const absolute = import_node_path5.default.join(directory, entry.name);
         if (entry.isDirectory()) {
           walk(absolute);
           continue;
         }
         if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".md")) continue;
-        const relative = import_node_path4.default.relative(this.host.root, absolute).split(import_node_path4.default.sep).join("/");
+        const relative = import_node_path5.default.relative(this.host.root, absolute).split(import_node_path5.default.sep).join("/");
         const match = legacy.exec(relative);
         if (!match) continue;
         try {
           const sourcePath = relative.replace(match[0], "");
-          const content = import_node_fs5.default.readFileSync(absolute);
-          const target = this.payload(sourcePath, content, "migration", import_node_fs5.default.statSync(absolute).mtimeMs);
+          const content = import_node_fs6.default.readFileSync(absolute);
+          const target = this.payload(sourcePath, content, "migration", import_node_fs6.default.statSync(absolute).mtimeMs);
           const targetFile = this.host.resolve(target.conflictPath);
-          ensureSafeDirectory(this.host.root, import_node_path4.default.dirname(targetFile), "conflict");
-          import_node_fs5.default.writeFileSync(targetFile, target.payload, "utf8");
-          import_node_fs5.default.unlinkSync(absolute);
+          ensureSafeDirectory(this.host.root, import_node_path5.default.dirname(targetFile), "conflict");
+          import_node_fs6.default.writeFileSync(targetFile, target.payload, "utf8");
+          import_node_fs6.default.unlinkSync(absolute);
           converted++;
         } catch {
           failed++;
@@ -4409,7 +4434,7 @@ var VaultConflictStore = class {
     const stamp = new Date(mtime ?? Date.now()).toISOString().replace(/[-:]/g, "").slice(0, 15).replace("T", "-");
     let conflictPath = `.flareins/conflicts/${directory}${stem}-conflict-${stamp}.json`;
     let suffix = 2;
-    while (import_node_fs5.default.existsSync(this.host.resolve(conflictPath))) {
+    while (import_node_fs6.default.existsSync(this.host.resolve(conflictPath))) {
       conflictPath = `.flareins/conflicts/${directory}${stem}-conflict-${stamp}-${suffix++}.json`;
     }
     const encoding = relative.toLowerCase().endsWith(".md") ? "utf8" : "base64";
@@ -4428,8 +4453,8 @@ var VaultConflictStore = class {
 };
 
 // src/vaultTrash.ts
-var import_node_fs6 = __toESM(require("node:fs"));
-var import_node_path5 = __toESM(require("node:path"));
+var import_node_fs7 = __toESM(require("node:fs"));
+var import_node_path6 = __toESM(require("node:path"));
 var VaultTrashStore = class {
   constructor(host) {
     this.host = host;
@@ -4437,20 +4462,20 @@ var VaultTrashStore = class {
   delete(relative) {
     this.host.assertWritable(relative);
     const absolute = this.host.resolve(relative);
-    if (!import_node_fs6.default.existsSync(absolute)) return;
+    if (!import_node_fs7.default.existsSync(absolute)) return;
     this.host.forgetHash(absolute);
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
-    let backup = import_node_path5.default.join(this.host.root, ".flareins", "sync-trash", stamp, relative);
+    let backup = import_node_path6.default.join(this.host.root, ".flareins", "sync-trash", stamp, relative);
     let suffix = 2;
-    while (import_node_fs6.default.existsSync(backup)) {
-      backup = import_node_path5.default.join(this.host.root, ".flareins", "sync-trash", `${stamp}-${suffix++}`, relative);
+    while (import_node_fs7.default.existsSync(backup)) {
+      backup = import_node_path6.default.join(this.host.root, ".flareins", "sync-trash", `${stamp}-${suffix++}`, relative);
     }
-    ensureSafeDirectory(this.host.root, import_node_path5.default.dirname(backup), "sync backup");
+    ensureSafeDirectory(this.host.root, import_node_path6.default.dirname(backup), "sync backup");
     try {
-      import_node_fs6.default.renameSync(absolute, backup);
+      import_node_fs7.default.renameSync(absolute, backup);
     } catch {
-      import_node_fs6.default.copyFileSync(absolute, backup);
-      import_node_fs6.default.unlinkSync(absolute);
+      import_node_fs7.default.copyFileSync(absolute, backup);
+      import_node_fs7.default.unlinkSync(absolute);
     }
     this.prune();
   }
@@ -4458,24 +4483,24 @@ var VaultTrashStore = class {
     this.host.assertWritable(relative);
     const absolute = this.host.resolve(relative);
     try {
-      await import_node_fs6.default.promises.access(absolute);
+      await import_node_fs7.default.promises.access(absolute);
     } catch (error) {
       if (isMissingFileError(error)) return;
       throw error;
     }
     this.host.forgetHash(absolute);
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
-    let backup = import_node_path5.default.join(this.host.root, ".flareins", "sync-trash", stamp, relative);
+    let backup = import_node_path6.default.join(this.host.root, ".flareins", "sync-trash", stamp, relative);
     let suffix = 2;
-    while (import_node_fs6.default.existsSync(backup)) {
-      backup = import_node_path5.default.join(this.host.root, ".flareins", "sync-trash", `${stamp}-${suffix++}`, relative);
+    while (import_node_fs7.default.existsSync(backup)) {
+      backup = import_node_path6.default.join(this.host.root, ".flareins", "sync-trash", `${stamp}-${suffix++}`, relative);
     }
-    ensureSafeDirectory(this.host.root, import_node_path5.default.dirname(backup), "sync backup");
+    ensureSafeDirectory(this.host.root, import_node_path6.default.dirname(backup), "sync backup");
     try {
-      await import_node_fs6.default.promises.rename(absolute, backup);
+      await import_node_fs7.default.promises.rename(absolute, backup);
     } catch {
-      await import_node_fs6.default.promises.copyFile(absolute, backup);
-      await import_node_fs6.default.promises.unlink(absolute);
+      await import_node_fs7.default.promises.copyFile(absolute, backup);
+      await import_node_fs7.default.promises.unlink(absolute);
     }
     this.prune();
   }
@@ -4486,35 +4511,35 @@ var VaultTrashStore = class {
     const target = this.host.resolve(to);
     let sourceStat;
     try {
-      sourceStat = await import_node_fs6.default.promises.lstat(source);
+      sourceStat = await import_node_fs7.default.promises.lstat(source);
     } catch (error) {
       if (isMissingFileError(error)) return;
       throw error;
     }
     if (!sourceStat.isFile()) throw new Error("rename source is not a regular file");
-    if (import_node_fs6.default.existsSync(target)) {
-      const targetStat = await import_node_fs6.default.promises.lstat(target);
+    if (import_node_fs7.default.existsSync(target)) {
+      const targetStat = await import_node_fs7.default.promises.lstat(target);
       if (!targetStat.isFile()) throw new Error("rename target is not a regular file");
       const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
-      const backup = import_node_path5.default.join(this.host.root, ".flareins", "sync-trash", `${stamp}-rename`, to);
-      ensureSafeDirectory(this.host.root, import_node_path5.default.dirname(backup), "rename backup");
-      await import_node_fs6.default.promises.rename(target, backup);
+      const backup = import_node_path6.default.join(this.host.root, ".flareins", "sync-trash", `${stamp}-rename`, to);
+      ensureSafeDirectory(this.host.root, import_node_path6.default.dirname(backup), "rename backup");
+      await import_node_fs7.default.promises.rename(target, backup);
     }
-    await import_node_fs6.default.promises.mkdir(import_node_path5.default.dirname(target), { recursive: true });
-    await import_node_fs6.default.promises.rename(source, target);
+    await import_node_fs7.default.promises.mkdir(import_node_path6.default.dirname(target), { recursive: true });
+    await import_node_fs7.default.promises.rename(source, target);
     this.host.forgetHash(source);
     this.host.forgetHash(target);
     this.prune();
   }
   prune() {
     try {
-      const root = import_node_path5.default.join(this.host.root, ".flareins", "sync-trash");
+      const root = import_node_path6.default.join(this.host.root, ".flareins", "sync-trash");
       if (!safeExistingDirectory(this.host.root, root, "sync trash")) return;
-      const directories = import_node_fs6.default.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => import_node_path5.default.join(root, entry.name)).sort((a, b) => import_node_path5.default.basename(b).localeCompare(import_node_path5.default.basename(a)));
+      const directories = import_node_fs7.default.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => import_node_path6.default.join(root, entry.name)).sort((a, b) => import_node_path6.default.basename(b).localeCompare(import_node_path6.default.basename(a)));
       for (const directory of directories.slice(10)) {
         try {
           assertNoSymbolicLinks(this.host.root, directory, "sync trash");
-          import_node_fs6.default.rmSync(directory, { recursive: true, force: true });
+          import_node_fs7.default.rmSync(directory, { recursive: true, force: true });
         } catch {
         }
       }
@@ -4553,25 +4578,25 @@ var VaultSync = class {
       const dir = pendingDirectories.pop();
       let entries;
       try {
-        entries = import_node_fs7.default.readdirSync(dir, { withFileTypes: true });
+        entries = import_node_fs8.default.readdirSync(dir, { withFileTypes: true });
       } catch (error) {
         if (isMissingFileError(error)) continue;
         throw error;
       }
       for (const entry of entries) {
         if (entry.name.startsWith(".")) continue;
-        const abs = import_node_path6.default.join(dir, entry.name);
+        const abs = import_node_path7.default.join(dir, entry.name);
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) {
           pendingDirectories.push(abs);
         } else {
-          const relative = import_node_path6.default.relative(this.root, abs).split(import_node_path6.default.sep).join("/");
+          const relative = import_node_path7.default.relative(this.root, abs).split(import_node_path7.default.sep).join("/");
           if (!isSyncableVaultPath(relative, this.configDir)) continue;
           const binary = !isTextVaultPath(relative);
           if (binary && !includeAttachments) continue;
           if (relative.endsWith(".json") && CONFLICT_NAME.test(relative) && isConflictCopy(abs)) continue;
           try {
-            const stat = import_node_fs7.default.statSync(abs);
+            const stat = import_node_fs8.default.statSync(abs);
             const hash2 = this.hashes.read(abs, stat);
             seen.add(abs);
             out.push({
@@ -4599,26 +4624,26 @@ var VaultSync = class {
       const dir = pendingDirectories.pop();
       let entries;
       try {
-        entries = await import_node_fs7.default.promises.readdir(dir, { withFileTypes: true });
+        entries = await import_node_fs8.default.promises.readdir(dir, { withFileTypes: true });
       } catch (error) {
         if (isMissingFileError(error)) continue;
         throw error;
       }
       for (const entry of entries) {
         if (entry.name.startsWith(".")) continue;
-        const abs = import_node_path6.default.join(dir, entry.name);
+        const abs = import_node_path7.default.join(dir, entry.name);
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) {
           pendingDirectories.push(abs);
           continue;
         }
-        const relative = import_node_path6.default.relative(this.root, abs).split(import_node_path6.default.sep).join("/");
+        const relative = import_node_path7.default.relative(this.root, abs).split(import_node_path7.default.sep).join("/");
         if (!isSyncableVaultPath(relative, this.configDir)) continue;
         const binary = !isTextVaultPath(relative);
         if (binary && !includeAttachments) continue;
         if (relative.endsWith(".json") && CONFLICT_NAME.test(relative) && await isConflictCopyAsync(abs)) continue;
         try {
-          const stat = await import_node_fs7.default.promises.stat(abs);
+          const stat = await import_node_fs8.default.promises.stat(abs);
           const hash2 = await this.hashes.readAsync(abs, stat);
           seen.add(abs);
           out.push({
@@ -4648,13 +4673,13 @@ var VaultSync = class {
       let bytes;
       let after;
       try {
-        before = import_node_fs7.default.statSync(absolute);
+        before = import_node_fs8.default.statSync(absolute);
         if (!before.isFile()) return null;
         if (before.size > MAX_TRANSFER_FILE_BYTES) {
           throw new Error(`file exceeds transfer limit: ${relative}`);
         }
-        bytes = import_node_fs7.default.readFileSync(absolute);
-        after = import_node_fs7.default.statSync(absolute);
+        bytes = import_node_fs8.default.readFileSync(absolute);
+        after = import_node_fs8.default.statSync(absolute);
       } catch (error) {
         if (isMissingFileError(error)) return null;
         throw error;
@@ -4684,13 +4709,13 @@ var VaultSync = class {
       let bytes;
       let after;
       try {
-        before = await import_node_fs7.default.promises.stat(absolute);
+        before = await import_node_fs8.default.promises.stat(absolute);
         if (!before.isFile()) return null;
         if (before.size > MAX_TRANSFER_FILE_BYTES) {
           throw new Error(`file exceeds transfer limit: ${relative}`);
         }
-        bytes = await import_node_fs7.default.promises.readFile(absolute);
-        after = await import_node_fs7.default.promises.stat(absolute);
+        bytes = await import_node_fs8.default.promises.readFile(absolute);
+        after = await import_node_fs8.default.promises.stat(absolute);
       } catch (error) {
         if (isMissingFileError(error)) return null;
         throw error;
@@ -4714,7 +4739,7 @@ var VaultSync = class {
     const absolute = this.resolve(relative);
     let stat;
     try {
-      stat = import_node_fs7.default.statSync(absolute);
+      stat = import_node_fs8.default.statSync(absolute);
     } catch (error) {
       if (isMissingFileError(error)) return null;
       throw error;
@@ -4729,7 +4754,7 @@ var VaultSync = class {
     this.assertWritable(relative);
     const absolute = this.resolve(relative);
     try {
-      const stat = await import_node_fs7.default.promises.stat(absolute);
+      const stat = await import_node_fs8.default.promises.stat(absolute);
       if (!stat.isFile()) return null;
       if (stat.size > MAX_TRANSFER_FILE_BYTES) {
         throw new Error(`file exceeds transfer limit: ${relative}`);
@@ -4743,22 +4768,22 @@ var VaultSync = class {
   writeAtomic(relative, content, mtime) {
     this.assertWritable(relative);
     const abs = this.resolve(relative);
-    ensureSafeDirectory(this.root, import_node_path6.default.dirname(abs), "sync");
-    const temporary = import_node_path6.default.join(import_node_path6.default.dirname(abs), `.flareins-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`);
+    ensureSafeDirectory(this.root, import_node_path7.default.dirname(abs), "sync");
+    const temporary = import_node_path7.default.join(import_node_path7.default.dirname(abs), `.flareins-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`);
     try {
-      import_node_fs7.default.writeFileSync(temporary, content);
+      import_node_fs8.default.writeFileSync(temporary, content);
       replaceFileSync(temporary, abs);
       if (mtime !== void 0 && Number.isFinite(mtime) && mtime >= 0) {
         const seconds = mtime / 1e3;
         try {
-          import_node_fs7.default.utimesSync(abs, seconds, seconds);
+          import_node_fs8.default.utimesSync(abs, seconds, seconds);
         } catch {
         }
       }
       this.hashes.delete(abs);
     } catch (error) {
       try {
-        import_node_fs7.default.unlinkSync(temporary);
+        import_node_fs8.default.unlinkSync(temporary);
       } catch {
       }
       throw error;
@@ -4767,22 +4792,22 @@ var VaultSync = class {
   async writeAtomicAsync(relative, content, mtime) {
     this.assertWritable(relative);
     const abs = this.resolve(relative);
-    ensureSafeDirectory(this.root, import_node_path6.default.dirname(abs), "sync");
-    const temporary = import_node_path6.default.join(import_node_path6.default.dirname(abs), `.flareins-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`);
+    ensureSafeDirectory(this.root, import_node_path7.default.dirname(abs), "sync");
+    const temporary = import_node_path7.default.join(import_node_path7.default.dirname(abs), `.flareins-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`);
     try {
-      await import_node_fs7.default.promises.writeFile(temporary, content);
+      await import_node_fs8.default.promises.writeFile(temporary, content);
       replaceFileSync(temporary, abs);
       if (mtime !== void 0 && Number.isFinite(mtime) && mtime >= 0) {
         const seconds = mtime / 1e3;
         try {
-          await import_node_fs7.default.promises.utimes(abs, seconds, seconds);
+          await import_node_fs8.default.promises.utimes(abs, seconds, seconds);
         } catch {
         }
       }
       this.hashes.delete(abs);
     } catch (error) {
       try {
-        await import_node_fs7.default.promises.unlink(temporary);
+        await import_node_fs8.default.promises.unlink(temporary);
       } catch {
       }
       throw error;
@@ -4808,7 +4833,7 @@ var VaultSync = class {
     await this.trash.renameAsync(from, to);
   }
   resolve(relative) {
-    const abs = import_node_path6.default.resolve(this.root, relative);
+    const abs = import_node_path7.default.resolve(this.root, relative);
     assertNoSymbolicLinks(this.root, abs, "sync");
     return abs;
   }
@@ -5677,13 +5702,13 @@ var AuthRateLimiter = class {
 };
 
 // src/recoveryStore.ts
-var import_node_fs11 = __toESM(require("node:fs"));
-var import_node_path10 = __toESM(require("node:path"));
+var import_node_fs12 = __toESM(require("node:fs"));
+var import_node_path11 = __toESM(require("node:path"));
 var import_node_crypto9 = require("node:crypto");
 
 // src/recoveryMetadata.ts
-var import_node_fs8 = __toESM(require("node:fs"));
-var import_node_path7 = __toESM(require("node:path"));
+var import_node_fs9 = __toESM(require("node:fs"));
+var import_node_path8 = __toESM(require("node:path"));
 var import_node_crypto7 = require("node:crypto");
 var RECOVERY_PATH_FILE = "path.txt";
 var MAX_RECOVERY_PATH_BYTES = 4 * 1024;
@@ -5694,79 +5719,79 @@ var RecoveryMetadataStore = class {
   }
   readPath(directory) {
     try {
-      const file = import_node_path7.default.join(directory, RECOVERY_PATH_FILE);
+      const file = import_node_path8.default.join(directory, RECOVERY_PATH_FILE);
       const stat = assertRegularFile(this.vaultRoot, file, "recovery");
       if (stat.size > MAX_RECOVERY_PATH_BYTES) return void 0;
-      return import_node_fs8.default.readFileSync(file, "utf8").trim() || void 0;
+      return import_node_fs9.default.readFileSync(file, "utf8").trim() || void 0;
     } catch {
       return void 0;
     }
   }
   async readPathAsync(directory) {
     try {
-      const file = import_node_path7.default.join(directory, RECOVERY_PATH_FILE);
+      const file = import_node_path8.default.join(directory, RECOVERY_PATH_FILE);
       const stat = assertRegularFile(this.vaultRoot, file, "recovery");
       if (stat.size > MAX_RECOVERY_PATH_BYTES) return void 0;
-      return (await import_node_fs8.default.promises.readFile(file, "utf8")).trim() || void 0;
+      return (await import_node_fs9.default.promises.readFile(file, "utf8")).trim() || void 0;
     } catch {
       return void 0;
     }
   }
   read(directory, id) {
     try {
-      const file = import_node_path7.default.join(directory, `${id}.json`);
+      const file = import_node_path8.default.join(directory, `${id}.json`);
       const stat = assertRegularFile(this.vaultRoot, file, "recovery metadata");
       if (stat.size > MAX_RECOVERY_METADATA_BYTES) return {};
-      return JSON.parse(import_node_fs8.default.readFileSync(file, "utf8"));
+      return JSON.parse(import_node_fs9.default.readFileSync(file, "utf8"));
     } catch {
       return {};
     }
   }
   async readAsync(directory, id) {
     try {
-      const file = import_node_path7.default.join(directory, `${id}.json`);
+      const file = import_node_path8.default.join(directory, `${id}.json`);
       const stat = assertRegularFile(this.vaultRoot, file, "recovery metadata");
       if (stat.size > MAX_RECOVERY_METADATA_BYTES) return {};
-      return JSON.parse(await import_node_fs8.default.promises.readFile(file, "utf8"));
+      return JSON.parse(await import_node_fs9.default.promises.readFile(file, "utf8"));
     } catch {
       return {};
     }
   }
   writePath(directory, normalized) {
-    const target = import_node_path7.default.join(directory, RECOVERY_PATH_FILE);
-    const temporary = import_node_path7.default.join(directory, `.${(0, import_node_crypto7.randomBytes)(8).toString("hex")}.path.tmp`);
+    const target = import_node_path8.default.join(directory, RECOVERY_PATH_FILE);
+    const temporary = import_node_path8.default.join(directory, `.${(0, import_node_crypto7.randomBytes)(8).toString("hex")}.path.tmp`);
     try {
-      import_node_fs8.default.writeFileSync(temporary, normalized, "utf8");
+      import_node_fs9.default.writeFileSync(temporary, normalized, "utf8");
       replaceFileSync(temporary, target);
     } catch (error) {
       try {
-        import_node_fs8.default.unlinkSync(temporary);
+        import_node_fs9.default.unlinkSync(temporary);
       } catch {
       }
       throw error;
     }
   }
   async writePathAsync(directory, normalized) {
-    const target = import_node_path7.default.join(directory, RECOVERY_PATH_FILE);
-    const temporary = import_node_path7.default.join(directory, `.${(0, import_node_crypto7.randomBytes)(8).toString("hex")}.path.tmp`);
+    const target = import_node_path8.default.join(directory, RECOVERY_PATH_FILE);
+    const temporary = import_node_path8.default.join(directory, `.${(0, import_node_crypto7.randomBytes)(8).toString("hex")}.path.tmp`);
     try {
-      await import_node_fs8.default.promises.writeFile(temporary, normalized, "utf8");
+      await import_node_fs9.default.promises.writeFile(temporary, normalized, "utf8");
       replaceFileSync(temporary, target);
     } catch (error) {
       try {
-        await import_node_fs8.default.promises.unlink(temporary);
+        await import_node_fs9.default.promises.unlink(temporary);
       } catch {
       }
       throw error;
     }
   }
   write(directory, id, device, sourceId, hash2) {
-    const snapshot = import_node_path7.default.join(directory, `${id}.md`);
+    const snapshot = import_node_path8.default.join(directory, `${id}.md`);
     const stat = assertRegularFile(this.vaultRoot, snapshot, "recovery");
-    const target = import_node_path7.default.join(directory, `${id}.json`);
-    const temporary = import_node_path7.default.join(directory, `.${id}.${(0, import_node_crypto7.randomBytes)(4).toString("hex")}.json.tmp`);
+    const target = import_node_path8.default.join(directory, `${id}.json`);
+    const temporary = import_node_path8.default.join(directory, `.${id}.${(0, import_node_crypto7.randomBytes)(4).toString("hex")}.json.tmp`);
     try {
-      import_node_fs8.default.writeFileSync(
+      import_node_fs9.default.writeFileSync(
         temporary,
         JSON.stringify({
           device: optionalMetadata(device, 256),
@@ -5781,19 +5806,19 @@ var RecoveryMetadataStore = class {
       replaceFileSync(temporary, target);
     } catch (error) {
       try {
-        import_node_fs8.default.unlinkSync(temporary);
+        import_node_fs9.default.unlinkSync(temporary);
       } catch {
       }
       throw error;
     }
   }
   async writeAsync(directory, id, device, sourceId, hash2) {
-    const snapshot = import_node_path7.default.join(directory, `${id}.md`);
+    const snapshot = import_node_path8.default.join(directory, `${id}.md`);
     const stat = assertRegularFile(this.vaultRoot, snapshot, "recovery");
-    const target = import_node_path7.default.join(directory, `${id}.json`);
-    const temporary = import_node_path7.default.join(directory, `.${id}.${(0, import_node_crypto7.randomBytes)(4).toString("hex")}.json.tmp`);
+    const target = import_node_path8.default.join(directory, `${id}.json`);
+    const temporary = import_node_path8.default.join(directory, `.${id}.${(0, import_node_crypto7.randomBytes)(4).toString("hex")}.json.tmp`);
     try {
-      await import_node_fs8.default.promises.writeFile(
+      await import_node_fs9.default.promises.writeFile(
         temporary,
         JSON.stringify({
           device: optionalMetadata(device, 256),
@@ -5808,7 +5833,7 @@ var RecoveryMetadataStore = class {
       replaceFileSync(temporary, target);
     } catch (error) {
       try {
-        await import_node_fs8.default.promises.unlink(temporary);
+        await import_node_fs9.default.promises.unlink(temporary);
       } catch {
       }
       throw error;
@@ -5851,8 +5876,8 @@ function isRecoverySnapshotName(name) {
 }
 
 // src/recoveryEntries.ts
-var import_node_fs9 = __toESM(require("node:fs"));
-var import_node_path8 = __toESM(require("node:path"));
+var import_node_fs10 = __toESM(require("node:fs"));
+var import_node_path9 = __toESM(require("node:path"));
 var import_node_crypto8 = require("node:crypto");
 function normalizeRecoveryTimestamp(value) {
   if (!Number.isFinite(value) || value < 0 || value > Number.MAX_SAFE_INTEGER) {
@@ -5871,7 +5896,7 @@ function hash(value) {
   return (0, import_node_crypto8.createHash)("sha256").update(value).digest("hex");
 }
 function readHistoryEntry(vaultRoot, directory, id, relative, metadata) {
-  const absolute = import_node_path8.default.join(directory, `${id}.md`);
+  const absolute = import_node_path9.default.join(directory, `${id}.md`);
   const stat = assertRegularFile(vaultRoot, absolute, "recovery");
   if (stat.size > MAX_RECOVERY_SNAPSHOT_BYTES) {
     throw new Error("recovery snapshot exceeds size limit");
@@ -5884,7 +5909,7 @@ function readHistoryEntry(vaultRoot, directory, id, relative, metadata) {
     size = verified.size;
     entryHash = verified.hash;
   } else {
-    const content = import_node_fs9.default.readFileSync(absolute, "utf8");
+    const content = import_node_fs10.default.readFileSync(absolute, "utf8");
     size = Buffer.byteLength(content, "utf8");
     entryHash = hash(content);
   }
@@ -5899,7 +5924,7 @@ function readHistoryEntry(vaultRoot, directory, id, relative, metadata) {
   };
 }
 async function readHistoryEntryAsync(vaultRoot, directory, id, relative, metadata) {
-  const absolute = import_node_path8.default.join(directory, `${id}.md`);
+  const absolute = import_node_path9.default.join(directory, `${id}.md`);
   const stat = assertRegularFile(vaultRoot, absolute, "recovery");
   if (stat.size > MAX_RECOVERY_SNAPSHOT_BYTES) {
     throw new Error("recovery snapshot exceeds size limit");
@@ -5912,7 +5937,7 @@ async function readHistoryEntryAsync(vaultRoot, directory, id, relative, metadat
     size = verified.size;
     entryHash = verified.hash;
   } else {
-    const content = await import_node_fs9.default.promises.readFile(absolute, "utf8");
+    const content = await import_node_fs10.default.promises.readFile(absolute, "utf8");
     size = Buffer.byteLength(content, "utf8");
     entryHash = hash(content);
   }
@@ -5928,29 +5953,29 @@ async function readHistoryEntryAsync(vaultRoot, directory, id, relative, metadat
 }
 
 // src/recoveryStorage.ts
-var import_node_fs10 = __toESM(require("node:fs"));
-var import_node_path9 = __toESM(require("node:path"));
+var import_node_fs11 = __toESM(require("node:fs"));
+var import_node_path10 = __toESM(require("node:path"));
 var RecoveryStorage = class {
   constructor(options) {
     this.options = options;
   }
   ids(directory) {
     if (!safeExistingDirectory(this.options.vaultRoot, directory, "recovery")) return [];
-    return import_node_fs10.default.readdirSync(directory).filter(isRecoverySnapshotName).map((name) => name.slice(0, -".md".length));
+    return import_node_fs11.default.readdirSync(directory).filter(isRecoverySnapshotName).map((name) => name.slice(0, -".md".length));
   }
   async idsAsync(directory) {
     if (!safeExistingDirectory(this.options.vaultRoot, directory, "recovery")) return [];
-    return (await import_node_fs10.default.promises.readdir(directory)).filter(isRecoverySnapshotName).map((name) => name.slice(0, -".md".length));
+    return (await import_node_fs11.default.promises.readdir(directory)).filter(isRecoverySnapshotName).map((name) => name.slice(0, -".md".length));
   }
   trim(directory) {
     const excess = this.ids(directory).sort(compareSnapshotsNewestFirst).slice(MAX_RECOVERY_PAGE);
     for (const id of excess) {
       try {
-        import_node_fs10.default.unlinkSync(import_node_path9.default.join(directory, `${id}.md`));
+        import_node_fs11.default.unlinkSync(import_node_path10.default.join(directory, `${id}.md`));
       } catch {
       }
       try {
-        import_node_fs10.default.unlinkSync(import_node_path9.default.join(directory, `${id}.json`));
+        import_node_fs11.default.unlinkSync(import_node_path10.default.join(directory, `${id}.json`));
       } catch {
       }
     }
@@ -5959,11 +5984,11 @@ var RecoveryStorage = class {
     const excess = (await this.idsAsync(directory)).sort(compareSnapshotsNewestFirst).slice(MAX_RECOVERY_PAGE);
     for (const id of excess) {
       try {
-        await import_node_fs10.default.promises.unlink(import_node_path9.default.join(directory, `${id}.md`));
+        await import_node_fs11.default.promises.unlink(import_node_path10.default.join(directory, `${id}.md`));
       } catch {
       }
       try {
-        await import_node_fs10.default.promises.unlink(import_node_path9.default.join(directory, `${id}.json`));
+        await import_node_fs11.default.promises.unlink(import_node_path10.default.join(directory, `${id}.json`));
       } catch {
       }
     }
@@ -5973,12 +5998,12 @@ var RecoveryStorage = class {
     const usage = { pathCount: 0, bytes: 0, paths: /* @__PURE__ */ new Set() };
     const { vaultRoot, root } = this.options;
     if (!safeExistingDirectory(vaultRoot, root, "recovery")) return usage;
-    for (const entry of await import_node_fs10.default.promises.readdir(root, { withFileTypes: true })) {
+    for (const entry of await import_node_fs11.default.promises.readdir(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      const directory = import_node_path9.default.join(root, entry.name);
+      const directory = import_node_path10.default.join(root, entry.name);
       let files;
       try {
-        files = await import_node_fs10.default.promises.readdir(directory, { withFileTypes: true });
+        files = await import_node_fs11.default.promises.readdir(directory, { withFileTypes: true });
       } catch {
         continue;
       }
@@ -5986,7 +6011,7 @@ var RecoveryStorage = class {
       for (const file of files) {
         if (!file.isFile()) continue;
         try {
-          const stat = await import_node_fs10.default.promises.stat(import_node_path9.default.join(directory, file.name));
+          const stat = await import_node_fs11.default.promises.stat(import_node_path10.default.join(directory, file.name));
           usage.bytes += stat.size;
           if (isRecoverySnapshotName(file.name)) hasSnapshot = true;
         } catch {
@@ -6007,41 +6032,41 @@ var RecoveryStorage = class {
     const { vaultRoot, root } = this.options;
     if (!safeExistingDirectory(vaultRoot, root, "recovery")) return;
     const cutoff = now - RECOVERY_RETENTION_MS;
-    for (const entry of import_node_fs10.default.readdirSync(root, { withFileTypes: true })) {
+    for (const entry of import_node_fs11.default.readdirSync(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      const directory = import_node_path9.default.join(root, entry.name);
+      const directory = import_node_path10.default.join(root, entry.name);
       let files;
       try {
-        files = import_node_fs10.default.readdirSync(directory, { withFileTypes: true });
+        files = import_node_fs11.default.readdirSync(directory, { withFileTypes: true });
       } catch {
         continue;
       }
       for (const file of files) {
         if (!file.isFile()) continue;
-        const absolute = import_node_path9.default.join(directory, file.name);
+        const absolute = import_node_path10.default.join(directory, file.name);
         try {
-          const stat = import_node_fs10.default.lstatSync(absolute);
+          const stat = import_node_fs11.default.lstatSync(absolute);
           if (!stat.isFile()) continue;
           if (file.name.endsWith(".md") && stat.mtimeMs < cutoff) {
-            import_node_fs10.default.unlinkSync(absolute);
+            import_node_fs11.default.unlinkSync(absolute);
           } else if (file.name.endsWith(".json")) {
             const id = file.name.slice(0, -".json".length);
-            if (RECOVERY_ID_PATTERN.test(id) && !import_node_fs10.default.existsSync(import_node_path9.default.join(directory, `${id}.md`))) {
-              import_node_fs10.default.unlinkSync(absolute);
+            if (RECOVERY_ID_PATTERN.test(id) && !import_node_fs11.default.existsSync(import_node_path10.default.join(directory, `${id}.md`))) {
+              import_node_fs11.default.unlinkSync(absolute);
             }
           }
         } catch {
         }
       }
       try {
-        const remaining = import_node_fs10.default.readdirSync(directory);
+        const remaining = import_node_fs11.default.readdirSync(directory);
         if (!remaining.some(isRecoverySnapshotName)) {
           try {
-            import_node_fs10.default.unlinkSync(import_node_path9.default.join(directory, RECOVERY_PATH_FILE));
+            import_node_fs11.default.unlinkSync(import_node_path10.default.join(directory, RECOVERY_PATH_FILE));
           } catch {
           }
         }
-        if (import_node_fs10.default.readdirSync(directory).length === 0) import_node_fs10.default.rmdirSync(directory);
+        if (import_node_fs11.default.readdirSync(directory).length === 0) import_node_fs11.default.rmdirSync(directory);
       } catch {
       }
     }
@@ -6050,41 +6075,41 @@ var RecoveryStorage = class {
     const { vaultRoot, root } = this.options;
     if (!safeExistingDirectory(vaultRoot, root, "recovery")) return;
     const cutoff = now - RECOVERY_RETENTION_MS;
-    for (const entry of await import_node_fs10.default.promises.readdir(root, { withFileTypes: true })) {
+    for (const entry of await import_node_fs11.default.promises.readdir(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      const directory = import_node_path9.default.join(root, entry.name);
+      const directory = import_node_path10.default.join(root, entry.name);
       let files;
       try {
-        files = await import_node_fs10.default.promises.readdir(directory, { withFileTypes: true });
+        files = await import_node_fs11.default.promises.readdir(directory, { withFileTypes: true });
       } catch {
         continue;
       }
       for (const file of files) {
         if (!file.isFile()) continue;
-        const absolute = import_node_path9.default.join(directory, file.name);
+        const absolute = import_node_path10.default.join(directory, file.name);
         try {
-          const stat = await import_node_fs10.default.promises.lstat(absolute);
+          const stat = await import_node_fs11.default.promises.lstat(absolute);
           if (!stat.isFile()) continue;
           if (file.name.endsWith(".md") && stat.mtimeMs < cutoff) {
-            await import_node_fs10.default.promises.unlink(absolute);
+            await import_node_fs11.default.promises.unlink(absolute);
           } else if (file.name.endsWith(".json")) {
             const id = file.name.slice(0, -".json".length);
-            if (RECOVERY_ID_PATTERN.test(id) && !import_node_fs10.default.existsSync(import_node_path9.default.join(directory, `${id}.md`))) {
-              await import_node_fs10.default.promises.unlink(absolute);
+            if (RECOVERY_ID_PATTERN.test(id) && !import_node_fs11.default.existsSync(import_node_path10.default.join(directory, `${id}.md`))) {
+              await import_node_fs11.default.promises.unlink(absolute);
             }
           }
         } catch {
         }
       }
       try {
-        const remaining = await import_node_fs10.default.promises.readdir(directory);
+        const remaining = await import_node_fs11.default.promises.readdir(directory);
         if (!remaining.some(isRecoverySnapshotName)) {
           try {
-            await import_node_fs10.default.promises.unlink(import_node_path9.default.join(directory, RECOVERY_PATH_FILE));
+            await import_node_fs11.default.promises.unlink(import_node_path10.default.join(directory, RECOVERY_PATH_FILE));
           } catch {
           }
         }
-        if ((await import_node_fs10.default.promises.readdir(directory)).length === 0) await import_node_fs10.default.promises.rmdir(directory);
+        if ((await import_node_fs11.default.promises.readdir(directory)).length === 0) await import_node_fs11.default.promises.rmdir(directory);
       } catch {
       }
     }
@@ -6098,8 +6123,8 @@ var RecoveryStore = class {
   metadata;
   storage;
   constructor(vaultRoot) {
-    this.vaultRoot = import_node_path10.default.resolve(vaultRoot);
-    this.root = import_node_path10.default.join(this.vaultRoot, ".flareins", "recovery");
+    this.vaultRoot = import_node_path11.default.resolve(vaultRoot);
+    this.root = import_node_path11.default.join(this.vaultRoot, ".flareins", "recovery");
     ensureSafeDirectory(this.vaultRoot, this.root, "recovery");
     this.metadata = new RecoveryMetadataStore(this.vaultRoot);
     this.storage = new RecoveryStorage({
@@ -6112,11 +6137,11 @@ var RecoveryStore = class {
   paths() {
     if (!safeExistingDirectory(this.vaultRoot, this.root, "recovery")) return [];
     const result = /* @__PURE__ */ new Set();
-    for (const entry of import_node_fs11.default.readdirSync(this.root, { withFileTypes: true })) {
+    for (const entry of import_node_fs12.default.readdirSync(this.root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       try {
-        const directory = import_node_path10.default.join(this.root, entry.name);
-        if (!import_node_fs11.default.readdirSync(directory).some(isRecoverySnapshotName)) continue;
+        const directory = import_node_path11.default.join(this.root, entry.name);
+        if (!import_node_fs12.default.readdirSync(directory).some(isRecoverySnapshotName)) continue;
         const value = this.metadata.readPath(directory);
         if (value) result.add(this.normalize(value));
       } catch {
@@ -6127,11 +6152,11 @@ var RecoveryStore = class {
   async pathsAsync() {
     if (!safeExistingDirectory(this.vaultRoot, this.root, "recovery")) return [];
     const result = /* @__PURE__ */ new Set();
-    for (const entry of await import_node_fs11.default.promises.readdir(this.root, { withFileTypes: true })) {
+    for (const entry of await import_node_fs12.default.promises.readdir(this.root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       try {
-        const directory = import_node_path10.default.join(this.root, entry.name);
-        if (!(await import_node_fs11.default.promises.readdir(directory)).some(isRecoverySnapshotName)) continue;
+        const directory = import_node_path11.default.join(this.root, entry.name);
+        if (!(await import_node_fs12.default.promises.readdir(directory)).some(isRecoverySnapshotName)) continue;
         const value = await this.metadata.readPathAsync(directory);
         if (value) result.add(this.normalize(value));
       } catch {
@@ -6177,7 +6202,7 @@ var RecoveryStore = class {
   }
   read(relative, id) {
     if (!RECOVERY_ID_PATTERN.test(id)) throw new Error("invalid recovery id");
-    const file = import_node_path10.default.join(this.directory(relative), `${id}.md`);
+    const file = import_node_path11.default.join(this.directory(relative), `${id}.md`);
     let stat;
     try {
       stat = assertRegularFile(this.vaultRoot, file, "recovery");
@@ -6190,11 +6215,11 @@ var RecoveryStore = class {
     if (stat.size > MAX_RECOVERY_SNAPSHOT_BYTES) {
       throw new Error("recovery snapshot exceeds size limit");
     }
-    return import_node_fs11.default.readFileSync(file, "utf8");
+    return import_node_fs12.default.readFileSync(file, "utf8");
   }
   async readAsync(relative, id) {
     if (!RECOVERY_ID_PATTERN.test(id)) throw new Error("invalid recovery id");
-    const file = import_node_path10.default.join(this.directory(relative), `${id}.md`);
+    const file = import_node_path11.default.join(this.directory(relative), `${id}.md`);
     let stat;
     try {
       stat = assertRegularFile(this.vaultRoot, file, "recovery");
@@ -6207,7 +6232,7 @@ var RecoveryStore = class {
     if (stat.size > MAX_RECOVERY_SNAPSHOT_BYTES) {
       throw new Error("recovery snapshot exceeds size limit");
     }
-    return import_node_fs11.default.promises.readFile(file, "utf8");
+    return import_node_fs12.default.promises.readFile(file, "utf8");
   }
   import(relative, content, createdAt, device, sourceId) {
     if (!content.trim()) throw new Error("empty recovery snapshot");
@@ -6238,27 +6263,27 @@ var RecoveryStore = class {
       return readHistoryEntry(this.vaultRoot, directory, duplicate, normalized, this.metadata);
     }
     let id = `${timestamp}_${(0, import_node_crypto9.randomBytes)(4).toString("hex")}`;
-    while (import_node_fs11.default.existsSync(import_node_path10.default.join(directory, `${id}.md`))) {
+    while (import_node_fs12.default.existsSync(import_node_path11.default.join(directory, `${id}.md`))) {
       id = `${timestamp}_${(0, import_node_crypto9.randomBytes)(4).toString("hex")}`;
     }
-    const target = import_node_path10.default.join(directory, `${id}.md`);
-    const temporary = import_node_path10.default.join(directory, `.${(0, import_node_crypto9.randomBytes)(8).toString("hex")}.tmp`);
+    const target = import_node_path11.default.join(directory, `${id}.md`);
+    const temporary = import_node_path11.default.join(directory, `.${(0, import_node_crypto9.randomBytes)(8).toString("hex")}.tmp`);
     try {
-      import_node_fs11.default.writeFileSync(temporary, content, "utf8");
-      import_node_fs11.default.renameSync(temporary, target);
+      import_node_fs12.default.writeFileSync(temporary, content, "utf8");
+      import_node_fs12.default.renameSync(temporary, target);
       this.metadata.write(directory, id, device, sourceId, hash2);
       this.metadata.writePath(directory, normalized);
     } catch (error) {
       try {
-        import_node_fs11.default.unlinkSync(temporary);
+        import_node_fs12.default.unlinkSync(temporary);
       } catch {
       }
       try {
-        import_node_fs11.default.unlinkSync(target);
+        import_node_fs12.default.unlinkSync(target);
       } catch {
       }
       try {
-        import_node_fs11.default.unlinkSync(import_node_path10.default.join(directory, `${id}.json`));
+        import_node_fs12.default.unlinkSync(import_node_path11.default.join(directory, `${id}.json`));
       } catch {
       }
       throw error;
@@ -6295,27 +6320,27 @@ var RecoveryStore = class {
       return await readHistoryEntryAsync(this.vaultRoot, directory, duplicate, normalized, this.metadata);
     }
     let id = `${timestamp}_${(0, import_node_crypto9.randomBytes)(4).toString("hex")}`;
-    while (import_node_fs11.default.existsSync(import_node_path10.default.join(directory, `${id}.md`))) {
+    while (import_node_fs12.default.existsSync(import_node_path11.default.join(directory, `${id}.md`))) {
       id = `${timestamp}_${(0, import_node_crypto9.randomBytes)(4).toString("hex")}`;
     }
-    const target = import_node_path10.default.join(directory, `${id}.md`);
-    const temporary = import_node_path10.default.join(directory, `.${(0, import_node_crypto9.randomBytes)(8).toString("hex")}.tmp`);
+    const target = import_node_path11.default.join(directory, `${id}.md`);
+    const temporary = import_node_path11.default.join(directory, `.${(0, import_node_crypto9.randomBytes)(8).toString("hex")}.tmp`);
     try {
-      await import_node_fs11.default.promises.writeFile(temporary, content, "utf8");
-      await import_node_fs11.default.promises.rename(temporary, target);
+      await import_node_fs12.default.promises.writeFile(temporary, content, "utf8");
+      await import_node_fs12.default.promises.rename(temporary, target);
       await this.metadata.writeAsync(directory, id, device, sourceId, hash2);
       await this.metadata.writePathAsync(directory, normalized);
     } catch (error) {
       try {
-        await import_node_fs11.default.promises.unlink(temporary);
+        await import_node_fs12.default.promises.unlink(temporary);
       } catch {
       }
       try {
-        await import_node_fs11.default.promises.unlink(target);
+        await import_node_fs12.default.promises.unlink(target);
       } catch {
       }
       try {
-        await import_node_fs11.default.promises.unlink(import_node_path10.default.join(directory, `${id}.json`));
+        await import_node_fs12.default.promises.unlink(import_node_path11.default.join(directory, `${id}.json`));
       } catch {
       }
       throw error;
@@ -6338,7 +6363,7 @@ var RecoveryStore = class {
     return parts.join("/");
   }
   directory(relative) {
-    return import_node_path10.default.join(this.root, this.hash(this.normalize(relative)));
+    return import_node_path11.default.join(this.root, this.hash(this.normalize(relative)));
   }
   hash(value) {
     return (0, import_node_crypto9.createHash)("sha256").update(value).digest("hex");
@@ -6346,8 +6371,8 @@ var RecoveryStore = class {
 };
 
 // src/vcStore.ts
-var import_node_fs12 = require("node:fs");
-var import_node_path11 = require("node:path");
+var import_node_fs13 = require("node:fs");
+var import_node_path12 = require("node:path");
 var import_node_timers3 = require("node:timers");
 var VcStore = class {
   state;
@@ -6355,20 +6380,20 @@ var VcStore = class {
   saveTimer = null;
   dirty = false;
   constructor(configDir) {
-    this.file = (0, import_node_path11.join)(configDir, "vc-state.json");
+    this.file = (0, import_node_path12.join)(configDir, "vc-state.json");
     this.state = this.load();
   }
   load() {
     try {
-      if ((0, import_node_fs12.existsSync)(this.file)) {
-        const parsed = JSON.parse((0, import_node_fs12.readFileSync)(this.file, "utf8"));
+      if ((0, import_node_fs13.existsSync)(this.file)) {
+        const parsed = JSON.parse((0, import_node_fs13.readFileSync)(this.file, "utf8"));
         if (parsed && typeof parsed === "object" && parsed.metas && typeof parsed.metas === "object" && !Array.isArray(parsed.metas) && parsed.knowledge) {
           const metas = /* @__PURE__ */ Object.create(null);
-          for (const [path10, meta] of Object.entries(parsed.metas)) {
-            if (UNSAFE_CLOCK_NODES.has(path10)) continue;
+          for (const [path11, meta] of Object.entries(parsed.metas)) {
+            if (UNSAFE_CLOCK_NODES.has(path11)) continue;
             const vc = sanitizeVectorClock(meta?.vc);
             if (!vc) continue;
-            metas[path10] = {
+            metas[path11] = {
               vc,
               state: meta.state === "deleted" ? "deleted" : "live",
               hash: typeof meta.hash === "string" ? meta.hash : ""
@@ -6409,31 +6434,31 @@ var VcStore = class {
   }
   save() {
     const temporary = `${this.file}.${process.pid}.tmp`;
-    mkdirSyncSafe((0, import_node_path11.dirname)(this.file));
+    mkdirSyncSafe((0, import_node_path12.dirname)(this.file));
     try {
-      (0, import_node_fs12.writeFileSync)(temporary, JSON.stringify(this.state), "utf8");
+      (0, import_node_fs13.writeFileSync)(temporary, JSON.stringify(this.state), "utf8");
       replaceFileSync(temporary, this.file);
     } catch (error) {
       try {
-        (0, import_node_fs12.unlinkSync)(temporary);
+        (0, import_node_fs13.unlinkSync)(temporary);
       } catch {
       }
       throw error;
     }
   }
-  meta(path10) {
-    if (UNSAFE_CLOCK_NODES.has(path10)) return void 0;
-    return this.state.metas[path10];
+  meta(path11) {
+    if (UNSAFE_CLOCK_NODES.has(path11)) return void 0;
+    return this.state.metas[path11];
   }
-  set(path10, vc, state, hash2) {
-    if (UNSAFE_CLOCK_NODES.has(path10)) return;
-    this.state.metas[path10] = { vc, state, hash: hash2 };
+  set(path11, vc, state, hash2) {
+    if (UNSAFE_CLOCK_NODES.has(path11)) return;
+    this.state.metas[path11] = { vc, state, hash: hash2 };
     this.state.knowledge = merge(this.state.knowledge, vc);
     this.saveSoon();
   }
-  remove(path10) {
-    if (UNSAFE_CLOCK_NODES.has(path10)) return;
-    delete this.state.metas[path10];
+  remove(path11) {
+    if (UNSAFE_CLOCK_NODES.has(path11)) return;
+    delete this.state.metas[path11];
     this.saveSoon();
   }
   /**
@@ -6443,37 +6468,37 @@ var VcStore = class {
    */
   reconcileLocal(files, node = "desktop") {
     let changed = false;
-    for (const [path10, hash2] of files) {
-      const existing = this.state.metas[path10];
+    for (const [path11, hash2] of files) {
+      const existing = this.state.metas[path11];
       if (existing?.state === "live" && existing.hash === hash2) continue;
       const vc = increment(merge(this.state.knowledge, existing?.vc ?? {}), node);
-      this.state.metas[path10] = { vc, state: "live", hash: hash2 };
+      this.state.metas[path11] = { vc, state: "live", hash: hash2 };
       this.state.knowledge = merge(this.state.knowledge, vc);
       changed = true;
     }
-    for (const [path10, meta] of Object.entries(this.state.metas)) {
-      if (meta.state !== "live" || files.has(path10)) continue;
+    for (const [path11, meta] of Object.entries(this.state.metas)) {
+      if (meta.state !== "live" || files.has(path11)) continue;
       const vc = increment(merge(this.state.knowledge, meta.vc), node);
-      this.state.metas[path10] = { vc, state: "deleted", hash: "" };
+      this.state.metas[path11] = { vc, state: "deleted", hash: "" };
       this.state.knowledge = merge(this.state.knowledge, vc);
       changed = true;
     }
     if (changed) this.saveSoon();
   }
   /** Records a local desktop write immediately, returning the selected clock. */
-  recordLocal(path10, hash2, node = "desktop") {
-    const existing = this.state.metas[path10];
+  recordLocal(path11, hash2, node = "desktop") {
+    const existing = this.state.metas[path11];
     if (existing?.state === "live" && existing.hash === hash2) return existing.vc;
     const vc = increment(merge(this.state.knowledge, existing?.vc ?? {}), node);
-    this.set(path10, vc, "live", hash2);
+    this.set(path11, vc, "live", hash2);
     return vc;
   }
   /** Records a local desktop deletion immediately. */
-  recordLocalDelete(path10, node = "desktop") {
-    const existing = this.state.metas[path10];
+  recordLocalDelete(path11, node = "desktop") {
+    const existing = this.state.metas[path11];
     if (existing?.state === "deleted") return existing.vc;
     const vc = increment(merge(this.state.knowledge, existing?.vc ?? {}), node);
-    this.set(path10, vc, "deleted", "");
+    this.set(path11, vc, "deleted", "");
     return vc;
   }
   /** Rename is one causal event shared by the old tombstone and new live path. */
@@ -6487,7 +6512,7 @@ var VcStore = class {
     return vc;
   }
   list() {
-    return Object.entries(this.state.metas).map(([path10, value]) => ({ path: path10, ...value }));
+    return Object.entries(this.state.metas).map(([path11, value]) => ({ path: path11, ...value }));
   }
   knowledge() {
     return { ...this.state.knowledge };
@@ -6495,7 +6520,7 @@ var VcStore = class {
 };
 function mkdirSyncSafe(dir) {
   try {
-    (0, import_node_fs12.mkdirSync)(dir, { recursive: true });
+    (0, import_node_fs13.mkdirSync)(dir, { recursive: true });
   } catch {
   }
 }
@@ -6542,7 +6567,7 @@ function sanitizeVectorClock(value) {
 }
 
 // src/lanServer.ts
-var import_node_path12 = require("node:path");
+var import_node_path13 = require("node:path");
 
 // src/lanHistoryRoutes.ts
 var import_node_crypto10 = require("node:crypto");
@@ -6748,20 +6773,20 @@ var TASK_KEYWORDS = /* @__PURE__ */ new Set([
   "SOMEDAY"
 ]);
 var TIMESTAMP = /[<[](\d{4})-(\d{2})-(\d{2})(?:[^>\]]*?(\d{2}):(\d{2}))?[>\]]/g;
-function mergeRecordFile(path10, flareDirName, baseText, aText, bText, deletedIds = /* @__PURE__ */ new Set()) {
+function mergeRecordFile(path11, flareDirName, baseText, aText, bText, deletedIds = /* @__PURE__ */ new Set()) {
   const tasksPrefix = `${flareDirName}/tasks/`;
   const checkinsPrefix = `${flareDirName}/checkins/`;
   const accountFile = `${flareDirName}/account/account.org`;
-  if (path10 === `${flareDirName}/tasks/sync-tombstones.json` || path10 === `${flareDirName}/account/sync-tombstones.json`) {
+  if (path11 === `${flareDirName}/tasks/sync-tombstones.json` || path11 === `${flareDirName}/account/sync-tombstones.json`) {
     return mergeTombstoneJournal(aText, bText);
   }
-  if (path10.startsWith(tasksPrefix) && path10.toLowerCase().endsWith(".org")) {
+  if (path11.startsWith(tasksPrefix) && path11.toLowerCase().endsWith(".org")) {
     return mergeTasks(baseText, aText, bText, deletedIds);
   }
-  if (path10.startsWith(checkinsPrefix) && path10.toLowerCase().endsWith(".org")) {
+  if (path11.startsWith(checkinsPrefix) && path11.toLowerCase().endsWith(".org")) {
     return mergeCheckins(aText, bText);
   }
-  if (path10 === accountFile) {
+  if (path11 === accountFile) {
     return renderAccount2(mergeAccount(baseText, aText, bText, deletedIds));
   }
   return null;
@@ -7019,16 +7044,16 @@ function parseTombstones(text) {
 }
 
 // src/lanCausality.ts
-function localCausalState(vcStore, path10, currentHash) {
-  const existing = vcStore.meta(path10);
+function localCausalState(vcStore, path11, currentHash) {
+  const existing = vcStore.meta(path11);
   if (currentHash === null) {
     if (existing?.state === "live") {
-      return { vc: vcStore.recordLocalDelete(path10), state: "deleted" };
+      return { vc: vcStore.recordLocalDelete(path11), state: "deleted" };
     }
     return { vc: existing?.vc, state: existing?.state };
   }
   if (existing?.state !== "live" || existing.hash !== currentHash) {
-    return { vc: vcStore.recordLocal(path10, currentHash), state: "live" };
+    return { vc: vcStore.recordLocal(path11, currentHash), state: "live" };
   }
   return { vc: existing.vc, state: "live" };
 }
@@ -7308,11 +7333,11 @@ var LanFileRoutes = class {
     }
   }
   /** Merges a stale record upload instead of creating a file-level conflict. */
-  async mergeRecordUpload(path10, incoming) {
+  async mergeRecordUpload(path11, incoming) {
     if (incoming === null) return null;
-    const current = await this.sync.readForTransferAsync(path10, true);
+    const current = await this.sync.readForTransferAsync(path11, true);
     if (!current || current.encoding !== "utf8") return null;
-    return mergeRecordFile(path10, "FlareIns", null, current.content, incoming);
+    return mergeRecordFile(path11, "FlareIns", null, current.content, incoming);
   }
 };
 function isBinaryPath(value) {
@@ -7520,7 +7545,7 @@ var LanServer = class {
     this.options = options;
     this.sync = new VaultSync(options.vaultRoot, options.configDir);
     this.recovery = new RecoveryStore(options.vaultRoot);
-    this.vc = new VcStore((0, import_node_path12.join)(options.vaultRoot, ".flareins"));
+    this.vc = new VcStore((0, import_node_path13.join)(options.vaultRoot, ".flareins"));
     this.router = new LanMessageRouter({
       sync: this.sync,
       vc: this.vc,
@@ -7541,8 +7566,8 @@ var LanServer = class {
   router;
   actualPort = 0;
   /** Records a desktop-side deletion immediately so the next file list carries a tombstone. */
-  recordLocalDelete(path10) {
-    this.vc.recordLocalDelete(path10);
+  recordLocalDelete(path11) {
+    this.vc.recordLocalDelete(path11);
   }
   /** Pushes a vault rename to all connected clients that support rename-v1. */
   broadcastRename(from, to) {
@@ -7883,8 +7908,8 @@ var LanController = class {
   broadcastRename(from, to) {
     this.server?.broadcastRename(from, to);
   }
-  recordLocalDelete(path10) {
-    this.server?.recordLocalDelete(path10);
+  recordLocalDelete(path11) {
+    this.server?.recordLocalDelete(path11);
   }
   enqueueLifecycle(operation) {
     const next = this.lifecycle.then(operation, operation);
@@ -7913,32 +7938,32 @@ function localDate(now = /* @__PURE__ */ new Date()) {
 async function listOrgFiles(app, directory) {
   try {
     const listing = await app.vault.adapter.list(directory);
-    return listing.files.filter((path10) => path10.toLowerCase().endsWith(".org")).sort((a, b) => a.localeCompare(b));
+    return listing.files.filter((path11) => path11.toLowerCase().endsWith(".org")).sort((a, b) => a.localeCompare(b));
   } catch {
     return [];
   }
 }
-async function readText(app, path10) {
+async function readText(app, path11) {
   try {
-    return await app.vault.adapter.read(path10);
+    return await app.vault.adapter.read(path11);
   } catch {
     return null;
   }
 }
-async function writeText(app, path10, text) {
-  const existing = app.vault.getAbstractFileByPath(path10);
+async function writeText(app, path11, text) {
+  const existing = app.vault.getAbstractFileByPath(path11);
   if (existing) {
-    await app.vault.adapter.write(path10, text);
+    await app.vault.adapter.write(path11, text);
   } else {
-    const slash = path10.lastIndexOf("/");
+    const slash = path11.lastIndexOf("/");
     if (slash > 0) {
-      const directory = path10.slice(0, slash);
+      const directory = path11.slice(0, slash);
       try {
         await app.vault.adapter.mkdir(directory);
       } catch {
       }
     }
-    await app.vault.adapter.write(path10, text);
+    await app.vault.adapter.write(path11, text);
   }
 }
 function sanitizeFileName(title) {
@@ -8334,12 +8359,12 @@ var TaskService = class {
     return tasks;
   }
   async add(draft) {
-    const path10 = `${TASKS_DIR}/inbox.org`;
-    const current = await readText(this.app, path10) ?? "";
+    const path11 = `${TASKS_DIR}/inbox.org`;
+    const current = await readText(this.app, path11) ?? "";
     const prefix = current.trimEnd().length > 0 ? `${current.trimEnd()}
 
 ` : "";
-    await writeText(this.app, path10, `${prefix}${renderTask(draft, newTaskId())}`);
+    await writeText(this.app, path11, `${prefix}${renderTask(draft, newTaskId())}`);
   }
   async toggle(task) {
     const text = await readText(this.app, task.file);
@@ -8367,8 +8392,8 @@ var CheckinService = class {
     return projects;
   }
   async add(title, description) {
-    const path10 = await this.uniqueFileName(title);
-    await writeText(this.app, path10, renderCheckin({ title, description, order: 0, archived: false, dates: [] }));
+    const path11 = await this.uniqueFileName(title);
+    await writeText(this.app, path11, renderCheckin({ title, description, order: 0, archived: false, dates: [] }));
   }
   async checkIn(project) {
     const text = await readText(this.app, project.file);
@@ -8394,7 +8419,7 @@ var CheckinService = class {
   }
   async uniqueFileName(title) {
     const base = sanitizeFileName(title);
-    const existing = new Set((await listOrgFiles(this.app, CHECKINS_DIR)).map((path10) => path10.toLowerCase()));
+    const existing = new Set((await listOrgFiles(this.app, CHECKINS_DIR)).map((path11) => path11.toLowerCase()));
     let candidate = `${CHECKINS_DIR}/${base}.org`;
     let suffix = 2;
     while (existing.has(candidate.toLowerCase())) candidate = `${CHECKINS_DIR}/${base}-${suffix++}.org`;

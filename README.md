@@ -133,6 +133,25 @@ phone at `127.0.0.1:18190` when using a USB-connected test device.
 - Excalidraw preview generation bounds compressed input, output size, element count and total points; LZString output is capped while decompressing.
 - `isDesktopOnly: true`
 
+## Permissions and privacy
+
+FlareIns Companion is a desktop-only plugin and asks for exactly the abilities a
+full-vault sync service needs:
+
+- **Vault files:** sync hashes and transfers every file in the vault, so the
+  plugin scans the vault directory itself rather than relying on Obsidian's
+  in-memory index. Hidden dot folders such as the configuration folder are
+  skipped, and symbolic links are never followed.
+- **Direct filesystem access:** large attachments and backup copies are moved
+  with atomic replace operations, and every write is checked for symlinks and
+  path escapes. Obsidian's vault adapter cannot express those guarantees, so the
+  plugin uses the Node filesystem APIs of the desktop runtime.
+- **Local network only:** the plugin listens on a LAN port, uses mDNS/UDP
+  discovery and never contacts a remote server. There is no account, telemetry,
+  analytics or crash reporting.
+- **No clipboard or vault-wide text search:** the plugin never reads or writes
+  the system clipboard, and search messages from the phone are rejected.
+
 ## Versioning
 
 Keep `manifest.json`, `package.json`, `package-lock.json` and `versions.json` in
