@@ -26,7 +26,7 @@ the built `main.js` so users can install it without a build step.
 
 ## Requirements
 
-- Obsidian desktop 1.5.0 or later
+- Obsidian desktop 1.7.2 or later
 - The FlareIns mobile app
 - Both devices connected to the same local network
 - A firewall rule that permits the observed TCP port and local discovery traffic
@@ -140,8 +140,8 @@ full-vault sync service needs:
 
 - **Vault files:** sync hashes and transfers every file in the vault, so the
   plugin scans the vault directory itself rather than relying on Obsidian's
-  in-memory index. Hidden dot folders such as the configuration folder are
-  skipped, and symbolic links are never followed.
+  in-memory index. The default and configured Obsidian configuration folders
+  are skipped, and symbolic links are never followed.
 - **Direct filesystem access:** large attachments and backup copies are moved
   with atomic replace operations, and every write is checked for symlinks and
   path escapes. Obsidian's vault adapter cannot express those guarantees, so the

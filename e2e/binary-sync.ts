@@ -143,6 +143,7 @@ fs.writeFileSync(path.join(vault, configDir, "workspace.json"), "{}");
 assert.equal(isSyncableVaultPath("Projects/plan.md", configDir), true);
 assert.equal(isSyncableVaultPath("Data/table.csv", configDir), true);
 assert.equal(isExcludedVaultPath(`${configDir}/workspace.json`, configDir), true);
+assert.equal(isExcludedVaultPath(".obsidian/workspace.json", configDir), true);
 assert.equal(isExcludedVaultPath("Projects/.trash/old.md", configDir), true);
 assert.equal(isMarkdownVaultPath("Projects/PLAN.MD"), true);
 assert.equal(isMarkdownVaultPath("Data/table.csv"), false);

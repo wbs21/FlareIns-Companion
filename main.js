@@ -4208,6 +4208,9 @@ var import_node_path7 = __toESM(require("node:path"));
 
 // src/vaultPolicy.ts
 var EXCLUDED_DIRECTORIES = /* @__PURE__ */ new Set([
+  // Keep the default config directory excluded even when Obsidian is configured
+  // to use a custom one; a stale .obsidian folder is still configuration data.
+  ".obsidian",
   ".trash",
   ".git",
   ".flareins",
