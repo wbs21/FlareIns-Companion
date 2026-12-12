@@ -8,7 +8,6 @@ import {
   replaceFileSync,
 } from "./pathSafety.js";
 import {
-  DEFAULT_CONFIG_DIR,
   isSafeVaultPath,
   isSyncableVaultPath,
   isTextVaultPath,
@@ -39,7 +38,7 @@ export class VaultSync {
 
   constructor(
     private readonly root: string,
-    private readonly configDir = DEFAULT_CONFIG_DIR,
+    private readonly configDir: string,
   ) {
     this.conflicts = new VaultConflictStore({
       root: this.root,

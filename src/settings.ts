@@ -32,7 +32,6 @@ export class FlareInsSettingTab extends PluginSettingTab {
 
   // Obsidian 1.13+ uses getSettingDefinitions; this override remains the
   // rendering path for the plugin's 1.7.2 minimum version.
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
   display(): void {
     this.removeStatusListener?.();
     this.removeStatusListener = undefined;
@@ -252,7 +251,9 @@ export class FlareInsSettingTab extends PluginSettingTab {
   private statusRow(setting: Setting): void {
     setting.setName(t("settings.status")).setDesc(this.host.lanStatus());
     this.removeStatusListener?.();
-    this.removeStatusListener = this.host.onStatusChange((value) => setting.setDesc(value));
+    this.removeStatusListener = this.host.onStatusChange((value) => {
+      setting.setDesc(value);
+    });
   }
 
   private refresh(): void {
@@ -262,7 +263,6 @@ export class FlareInsSettingTab extends PluginSettingTab {
       return;
     }
     // Older Obsidian versions only expose the imperative display() method.
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
     this.display();
   }
 }

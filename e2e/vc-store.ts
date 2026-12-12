@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
+import { setTimeout as scheduleTimeout } from "node:timers";
 import { VcStore } from "../src/vcStore.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-vc-store-"));

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
+import { setTimeout as scheduleTimeout } from "node:timers";
 import LZString from "lz-string";
 import type { App } from "obsidian";
 import { ExcalidrawPreviewGenerator, previewPathFor } from "../src/excalidrawPreview.js";
@@ -83,7 +83,7 @@ const markdown = `---\nexcalidraw-plugin: parsed\n---\n## Drawing\n\`\`\`compres
 const generator = new ExcalidrawPreviewGenerator(vault);
 const preview = await generator.generate(sourcePath, markdown);
 assert.equal(preview, previewPathFor(sourcePath));
-const svg = fs.readFileSync(path.join(vault, preview!), "utf8");
+const svg = fs.readFileSync(path.join(vault, preview), "utf8");
 assert.match(svg, /<svg/);
 assert.match(svg, /<rect/);
 assert.match(svg, />Preview</);
@@ -92,7 +92,7 @@ assert.match(svg, /rotate\(90 /);
 assert.match(svg, /fill="context-stroke"/);
 
 await generator.delete(sourcePath);
-assert.equal(fs.existsSync(path.join(vault, preview!)), false);
+assert.equal(fs.existsSync(path.join(vault, preview)), false);
 fs.rmSync(vault, { recursive: true, force: true });
 
 // Delete must win over an in-flight read: the stale generation task is skipped

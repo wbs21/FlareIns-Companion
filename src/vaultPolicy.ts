@@ -6,8 +6,6 @@
  * Paths are vault-relative and always use `/` as the separator.
  */
 
-export const DEFAULT_CONFIG_DIR = ".obsidian";
-
 const EXCLUDED_DIRECTORIES = new Set([
   ".trash",
   ".git",
@@ -32,7 +30,7 @@ function isConfigDirPath(segments: string[], configDir: string): boolean {
 }
 
 /** True when any segment is a technical directory or the leaf is a temp/OS file. */
-export function isExcludedVaultPath(relativePath: string, configDir = DEFAULT_CONFIG_DIR): boolean {
+export function isExcludedVaultPath(relativePath: string, configDir: string): boolean {
   const segments = relativePath.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
   if (segments.length === 0) return true;
   if (isConfigDirPath(segments, configDir)) return true;
@@ -53,7 +51,7 @@ export function isSafeVaultPath(relativePath: string): boolean {
 }
 
 /** A path both sides may list, read, write or delete. */
-export function isSyncableVaultPath(relativePath: string, configDir = DEFAULT_CONFIG_DIR): boolean {
+export function isSyncableVaultPath(relativePath: string, configDir: string): boolean {
   return isSafeVaultPath(relativePath) && !isExcludedVaultPath(relativePath, configDir);
 }
 

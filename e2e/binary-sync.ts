@@ -169,7 +169,7 @@ try {
 }
 if (internalSymlinkCreated) {
   const unsafeFile = path.join(unsafeVault, "attachments", "delete-me.md");
-  const unsafeSync = new VaultSync(unsafeVault);
+  const unsafeSync = new VaultSync(unsafeVault, configDir);
   assert.throws(() => unsafeSync.deleteWithBackup("attachments/delete-me.md"), /symbolic link/);
   assert.equal(fs.readFileSync(unsafeFile, "utf8"), "keep me");
 }
@@ -218,7 +218,7 @@ async function openClient(capabilities: string[]) {
   const queue: Message[] = [];
   const waiters: Array<(message: Message) => void> = [];
   socket.on("data", (chunk) => {
-    for (const raw of decoder.push(chunk as Buffer)) {
+    for (const raw of decoder.push(chunk)) {
       const message = raw as Message;
       const waiter = waiters.shift();
       if (waiter) waiter(message);
@@ -344,7 +344,7 @@ try {
   replaySocket.on("error", () => {});
   replaySocket.on("data", (chunk) => {
     try {
-      for (const raw of replayDecoder.push(chunk as Buffer)) {
+      for (const raw of replayDecoder.push(chunk)) {
         const message = raw as Message;
         const waiter = replayWaiters.shift();
         if (waiter) waiter(message);
@@ -418,7 +418,7 @@ try {
   fs.writeFileSync(oversizedPath, Buffer.alloc(0));
   fs.truncateSync(oversizedPath, MAX_TRANSFER_FILE_BYTES + 1);
   assert.throws(
-    () => new VaultSync(vault).readForTransfer("attachments/oversized.bin", true),
+    () => new VaultSync(vault, configDir).readForTransfer("attachments/oversized.bin", true),
     /exceeds transfer limit/
   );
   fs.unlinkSync(oversizedPath);
@@ -472,13 +472,19 @@ try {
   if (conflict.type !== "fileUploadResult") throw new Error("missing conflict result");
   assert.equal(conflict.accepted, false);
   assert.ok(conflict.conflictPath);
-  assert.match(conflict.conflictPath!, /^\.flareins\/conflicts\/journals\/from-mobile-conflict-\d{8}-\d{6}\.json$/);
+  assert.match(conflict.conflictPath, /^\.flareins\/conflicts\/journals\/from-mobile-conflict-\d{8}-\d{6}\.json$/);
   assert.equal(fs.readFileSync(path.join(vault, "journals/from-mobile.md"), "utf8"), replacementText);
-  const conflictCopy = JSON.parse(fs.readFileSync(path.join(vault, conflict.conflictPath!), "utf8"));
-  assert.equal(conflictCopy.type, "flareins-conflict");
-  assert.equal(conflictCopy.sourcePath, "journals/from-mobile.md");
-  assert.equal(conflictCopy.encoding, "utf8");
-  assert.equal(conflictCopy.content, conflictingText);
+  const conflictCopy: unknown = JSON.parse(
+    fs.readFileSync(path.join(vault, conflict.conflictPath), "utf8"),
+  );
+  if (typeof conflictCopy !== "object" || conflictCopy === null) {
+    throw new Error("conflict copy must be a JSON object");
+  }
+  const conflictRecord = conflictCopy as Record<string, unknown>;
+  assert.equal(conflictRecord.type, "flareins-conflict");
+  assert.equal(conflictRecord.sourcePath, "journals/from-mobile.md");
+  assert.equal(conflictRecord.encoding, "utf8");
+  assert.equal(conflictRecord.content, conflictingText);
 
   const causal = await openClient([
     "attachments-v1",
@@ -818,7 +824,7 @@ try {
     const pairWaiters: Array<(message: Message) => void> = [];
     const pairSocket = net.createConnection({ host: "127.0.0.1", port: pairServer.port });
     pairSocket.on("data", (chunk) => {
-      for (const raw of pairDecoder.push(chunk as Buffer)) {
+      for (const raw of pairDecoder.push(chunk)) {
         const message = raw as Message;
         const waiter = pairWaiters.shift();
         if (waiter) waiter(message);
@@ -916,14 +922,14 @@ try {
       const timer = scheduleTimeout(() => reject(new Error("permanent-key handshake timed out")), 2000);
       kidSocket.on("data", (chunk) => {
         try {
-          const messages = kidDecoder.push(chunk as Buffer) as Message[];
+          const messages = kidDecoder.push(chunk);
           if (messages.length > 0) {
             cancelTimeout(timer);
-            resolve(messages[0]);
+            resolve(messages[0] as Message);
           }
         } catch (error) {
           cancelTimeout(timer);
-          reject(error);
+          reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
     });

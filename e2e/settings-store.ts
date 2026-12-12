@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
+import { setTimeout as scheduleTimeout } from "node:timers";
 import { normalizeSettings, SettingsStore } from "../src/settingsStore.js";
 import type { FlareInsSettings } from "../src/settingsSchema.js";
 

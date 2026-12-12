@@ -1,4 +1,4 @@
-import { Notice, Plugin, addIcon, getLanguage } from "obsidian";
+import { Notice, Plugin, addIcon, getLanguage, requireApiVersion } from "obsidian";
 import { setLanguage, t } from "./src/i18n.js";
 import { PluginLog } from "./src/diagnostics.js";
 import {
@@ -82,7 +82,9 @@ export default class FlareInsPlugin extends Plugin implements FlareInsSettingsHo
 
   async onload(): Promise<void> {
     this.disposed = false;
-    if (typeof getLanguage === "function") setLanguage(getLanguage());
+    if (requireApiVersion("1.8.7")) {
+      setLanguage(getLanguage());
+    }
     this.status = t("status.idle");
     await this.settingsStore.load();
     this.addSettingTab(new FlareInsSettingTab(this, this));

@@ -5,7 +5,6 @@ import { acceptLanConnection, LanConnectionRegistry } from "./lanConnections.js"
 import { MdnsAdvertiser } from "./mdnsAdvertiser.js";
 import { DiscoveryResponder } from "./discovery.js";
 import { VaultSync } from "./vaultSync.js";
-import { DEFAULT_CONFIG_DIR } from "./vaultPolicy.js";
 import { AuthRateLimiter } from "./rateLimiter.js";
 import { t } from "./i18n.js";
 import { RecoveryStore } from "./recoveryStore.js";
@@ -22,8 +21,8 @@ export interface LanServerOptions {
   /** Read the current discovery code live so changing it never restarts paired links. */
   currentSyncCode?: () => string;
   vaultRoot: string;
-  /** Obsidian's configured vault configuration directory (not always ".obsidian"). */
-  configDir?: string;
+  /** Obsidian's configured vault configuration directory, including custom names. */
+  configDir: string;
   deviceName?: string;
   discoveryPort?: number;
   syncRecoveryHistory?: boolean;
@@ -64,7 +63,7 @@ export class LanServer {
       sync: this.sync,
       vc: this.vc,
       recovery: this.recovery,
-      configDir: options.configDir ?? DEFAULT_CONFIG_DIR,
+      configDir: options.configDir,
       syncRecoveryHistory: options.syncRecoveryHistory ?? false,
     });
   }

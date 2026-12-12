@@ -2114,7 +2114,7 @@ __export(main_exports, {
   default: () => FlareInsPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian7 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 
 // src/i18n.ts
 var en = {
@@ -2732,12 +2732,15 @@ var PluginLog = class {
 };
 
 // src/settings.ts
-var import_obsidian = require("obsidian");
+var import_obsidian2 = require("obsidian");
 
 // src/obsidianCompat.ts
+var import_obsidian = require("obsidian");
 function markDestructive(button) {
-  const modern = button;
-  if (typeof modern.setDestructive === "function") return modern.setDestructive();
+  if ((0, import_obsidian.requireApiVersion)("1.13.0")) {
+    button.setDestructive();
+    return button;
+  }
   button.buttonEl.addClass("mod-warning");
   return button;
 }
@@ -2760,7 +2763,7 @@ function isSyncCodeExpired(settings, now = Date.now()) {
 }
 
 // src/settings.ts
-var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
+var FlareInsSettingTab = class extends import_obsidian2.PluginSettingTab {
   constructor(plugin, host) {
     super(host.app, plugin);
     this.host = host;
@@ -2768,30 +2771,29 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
   removeStatusListener;
   // Obsidian 1.13+ uses getSettingDefinitions; this override remains the
   // rendering path for the plugin's 1.7.2 minimum version.
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
   display() {
     this.removeStatusListener?.();
     this.removeStatusListener = void 0;
     this.containerEl.empty();
-    this.pairPhoneRow(new import_obsidian.Setting(this.containerEl));
-    this.deviceNameRow(new import_obsidian.Setting(this.containerEl));
-    this.autoStartRow(new import_obsidian.Setting(this.containerEl));
-    this.historyRow(new import_obsidian.Setting(this.containerEl));
-    this.excalidrawRow(new import_obsidian.Setting(this.containerEl));
+    this.pairPhoneRow(new import_obsidian2.Setting(this.containerEl));
+    this.deviceNameRow(new import_obsidian2.Setting(this.containerEl));
+    this.autoStartRow(new import_obsidian2.Setting(this.containerEl));
+    this.historyRow(new import_obsidian2.Setting(this.containerEl));
+    this.excalidrawRow(new import_obsidian2.Setting(this.containerEl));
     const settings = this.host.getSettings();
     if (settings.pairedDevices.length > 0) {
-      new import_obsidian.Setting(this.containerEl).setName(t("settings.pairedDevices")).setDesc(t("settings.pairedCount", { count: settings.pairedDevices.length }));
+      new import_obsidian2.Setting(this.containerEl).setName(t("settings.pairedDevices")).setDesc(t("settings.pairedCount", { count: settings.pairedDevices.length }));
       for (const device of settings.pairedDevices) {
-        this.pairedDeviceRow(new import_obsidian.Setting(this.containerEl), device.clientId);
+        this.pairedDeviceRow(new import_obsidian2.Setting(this.containerEl), device.clientId);
       }
     }
     if (settings.blockedDevices.length > 0) {
-      new import_obsidian.Setting(this.containerEl).setName(t("settings.blockedDevices")).setDesc(t("settings.blockedDesc"));
+      new import_obsidian2.Setting(this.containerEl).setName(t("settings.blockedDevices")).setDesc(t("settings.blockedDesc"));
       for (const id of settings.blockedDevices) {
-        this.blockedDeviceRow(new import_obsidian.Setting(this.containerEl), id);
+        this.blockedDeviceRow(new import_obsidian2.Setting(this.containerEl), id);
       }
     }
-    this.statusRow(new import_obsidian.Setting(this.containerEl));
+    this.statusRow(new import_obsidian2.Setting(this.containerEl));
   }
   getSettingDefinitions() {
     const settings = this.host.getSettings();
@@ -2931,7 +2933,7 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
         } catch (error) {
           settings.pairedDevices = previousDevices;
           settings.blockedDevices = previousBlocked;
-          new import_obsidian.Notice(`FlareIns: failed to save paired devices: ${String(error.message ?? error)}`);
+          new import_obsidian2.Notice(`FlareIns: failed to save paired devices: ${String(error.message ?? error)}`);
         }
       })
     );
@@ -2947,7 +2949,7 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
           this.refresh();
         } catch (error) {
           settings.blockedDevices = previousBlocked;
-          new import_obsidian.Notice(`FlareIns: failed to save blocked devices: ${String(error.message ?? error)}`);
+          new import_obsidian2.Notice(`FlareIns: failed to save blocked devices: ${String(error.message ?? error)}`);
         }
       })
     );
@@ -2955,7 +2957,9 @@ var FlareInsSettingTab = class extends import_obsidian.PluginSettingTab {
   statusRow(setting) {
     setting.setName(t("settings.status")).setDesc(this.host.lanStatus());
     this.removeStatusListener?.();
-    this.removeStatusListener = this.host.onStatusChange((value) => setting.setDesc(value));
+    this.removeStatusListener = this.host.onStatusChange((value) => {
+      setting.setDesc(value);
+    });
   }
   refresh() {
     const updatable = this;
@@ -3798,13 +3802,13 @@ var PreviewController = class {
 };
 
 // src/pairingController.ts
-var import_obsidian3 = require("obsidian");
+var import_obsidian4 = require("obsidian");
 
 // src/pairing.ts
-var import_obsidian2 = require("obsidian");
+var import_obsidian3 = require("obsidian");
 var import_browser = __toESM(require_browser());
 var PAIRING_TTL_MS = 5 * 60 * 1e3;
-var PairingApprovalModal = class extends import_obsidian2.Modal {
+var PairingApprovalModal = class extends import_obsidian3.Modal {
   constructor(app, request, onDecision) {
     super(app);
     this.request = request;
@@ -3819,7 +3823,7 @@ var PairingApprovalModal = class extends import_obsidian2.Modal {
     this.contentEl.createEl("p", {
       text: t("pair.onlyApprove")
     });
-    new import_obsidian2.Setting(this.contentEl).addButton(
+    new import_obsidian3.Setting(this.contentEl).addButton(
       (button) => button.setButtonText(t("pair.deny")).onClick(() => this.finish(false))
     ).addButton(
       (button) => button.setButtonText(t("pair.approve")).setCta().onClick(() => this.finish(true))
@@ -3836,7 +3840,7 @@ var PairingApprovalModal = class extends import_obsidian2.Modal {
     this.close();
   }
 };
-var PairingQrModal = class extends import_obsidian2.Modal {
+var PairingQrModal = class extends import_obsidian3.Modal {
   constructor(app, url, host, port, device, onClosed) {
     super(app);
     this.url = url;
@@ -3871,10 +3875,10 @@ var PairingQrModal = class extends import_obsidian2.Modal {
       attr: { src: dataUrl, alt: t("pair.title") }
     });
     contentEl.createEl("p", { text: `${this.host}:${this.port} \xB7 ${this.device}` });
-    new import_obsidian2.Setting(contentEl).addButton(
+    new import_obsidian3.Setting(contentEl).addButton(
       (button) => button.setButtonText(t("pair.copyLink")).onClick(async () => {
         await navigator.clipboard.writeText(this.url);
-        new import_obsidian2.Notice(t("pair.linkCopied"));
+        new import_obsidian3.Notice(t("pair.linkCopied"));
       })
     );
   }
@@ -4040,7 +4044,7 @@ var PairingController = class {
     const host = selectLanAddress();
     this.host.debugLog(`openPairingQr host=${host ?? "none"}`);
     if (!host) {
-      new import_obsidian3.Notice(t("pair.noAddress"));
+      new import_obsidian4.Notice(t("pair.noAddress"));
       return;
     }
     this.clearCode(true);
@@ -4061,7 +4065,7 @@ var PairingController = class {
     const port = this.host.lanPort() ?? 0;
     if (!port) {
       this.clearCode(true);
-      new import_obsidian3.Notice(t("pair.notListening"));
+      new import_obsidian4.Notice(t("pair.notListening"));
       return;
     }
     const device = resolvedDeviceName(settings.deviceName);
@@ -4077,7 +4081,7 @@ var PairingController = class {
     modal.open();
     this.codeTimer = window.setTimeout(() => {
       this.clearCode(true);
-      new import_obsidian3.Notice(t("pair.expiredShort"));
+      new import_obsidian4.Notice(t("pair.expiredShort"));
     }, PAIRING_TTL_MS);
   }
   requestApproval(request, signal) {
@@ -4131,7 +4135,7 @@ var PairingController = class {
             ];
             try {
               await this.host.flushSettings();
-              new import_obsidian3.Notice(t("pair.deviceApproved"));
+              new import_obsidian4.Notice(t("pair.deviceApproved"));
             } catch (error) {
               settings.pairedDevices = previousDevices;
               this.host.reportError("save paired device", error);
@@ -4150,7 +4154,7 @@ var PairingController = class {
 };
 
 // src/lanController.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 
 // src/lanServer.ts
 var import_node_net = __toESM(require("node:net"));
@@ -4169,7 +4173,6 @@ var import_node_crypto4 = require("node:crypto");
 var import_node_path6 = __toESM(require("node:path"));
 
 // src/vaultPolicy.ts
-var DEFAULT_CONFIG_DIR = ".obsidian";
 var EXCLUDED_DIRECTORIES = /* @__PURE__ */ new Set([
   ".trash",
   ".git",
@@ -4187,7 +4190,7 @@ function isConfigDirPath(segments, configDir) {
   const configured = configDir.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
   return configured.length > 0 && configured.length <= segments.length && configured.every((segment, index) => segments[index] === segment);
 }
-function isExcludedVaultPath(relativePath, configDir = DEFAULT_CONFIG_DIR) {
+function isExcludedVaultPath(relativePath, configDir) {
   const segments = relativePath.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
   if (segments.length === 0) return true;
   if (isConfigDirPath(segments, configDir)) return true;
@@ -4204,7 +4207,7 @@ function isSafeVaultPath(relativePath) {
   if (relativePath.includes("\0")) return false;
   return relativePath.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
-function isSyncableVaultPath(relativePath, configDir = DEFAULT_CONFIG_DIR) {
+function isSyncableVaultPath(relativePath, configDir) {
   return isSafeVaultPath(relativePath) && !isExcludedVaultPath(relativePath, configDir);
 }
 function isTextVaultPath(relativePath) {
@@ -4523,7 +4526,7 @@ var VaultTrashStore = class {
 // src/vaultSync.ts
 var CONFLICT_NAME = /-conflict-\d{8}-\d{6}/;
 var VaultSync = class {
-  constructor(root, configDir = DEFAULT_CONFIG_DIR) {
+  constructor(root, configDir) {
     this.root = root;
     this.configDir = configDir;
     this.conflicts = new VaultConflictStore({
@@ -7522,7 +7525,7 @@ var LanServer = class {
       sync: this.sync,
       vc: this.vc,
       recovery: this.recovery,
-      configDir: options.configDir ?? DEFAULT_CONFIG_DIR,
+      configDir: options.configDir,
       syncRecoveryHistory: options.syncRecoveryHistory ?? false
     });
   }
@@ -7766,16 +7769,16 @@ var LanController = class {
       const codeError = validateSyncCode(settings.syncCode);
       const hasPairedKeys = settings.pairedDevices.some((device) => !!device.permanentKey);
       if (isSyncCodeExpired(settings) && !hasPairedKeys) {
-        new import_obsidian4.Notice(t("pair.expired"));
+        new import_obsidian5.Notice(t("pair.expired"));
         return;
       }
       if (codeError && !hasPairedKeys) {
-        new import_obsidian4.Notice(t("pair.useQr"));
+        new import_obsidian5.Notice(t("pair.useQr"));
         return;
       }
       const vaultRoot = this.host.vaultRoot();
       if (!vaultRoot) {
-        new import_obsidian4.Notice(t("pair.noVault"));
+        new import_obsidian5.Notice(t("pair.noVault"));
         return;
       }
       const preferredPort = settings.lanPort > 0 ? settings.lanPort : AUTO_PORT;
@@ -7830,7 +7833,7 @@ var LanController = class {
             settingsAfterStart.lanPort = lan.port;
             void this.host.saveSettings().catch((error) => this.host.reportSettingsError(error));
           }
-          new import_obsidian4.Notice(t("pair.listening", { port: lan.port }));
+          new import_obsidian5.Notice(t("pair.listening", { port: lan.port }));
           return;
         } catch (error) {
           lastError = error;
@@ -7871,7 +7874,7 @@ var LanController = class {
       await this.start();
     } catch (error) {
       this.host.onStatus(t("status.stoppedReason", { reason: String(error.message ?? error) }));
-      new import_obsidian4.Notice(`FlareIns: ${String(error.message ?? error)}`);
+      new import_obsidian5.Notice(`FlareIns: ${String(error.message ?? error)}`);
     }
   }
   resetAuthRateLimit() {
@@ -7891,7 +7894,7 @@ var LanController = class {
 };
 
 // src/flareViewBase.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/flareModel.ts
 var FLARE_ROOT = "FlareIns";
@@ -8200,7 +8203,7 @@ async function openFlareView(app, type) {
   }
   await workspace.revealLeaf(leaf);
 }
-var FlareView = class extends import_obsidian5.ItemView {
+var FlareView = class extends import_obsidian6.ItemView {
   refreshTimer;
   renderSeq = 0;
   opened = false;
@@ -8435,8 +8438,8 @@ var AccountService = class {
 };
 
 // src/flareViewModals.ts
-var import_obsidian6 = require("obsidian");
-var TaskModal = class extends import_obsidian6.Modal {
+var import_obsidian7 = require("obsidian");
+var TaskModal = class extends import_obsidian7.Modal {
   constructor(app, existing, submit) {
     super(app);
     this.existing = existing;
@@ -8449,24 +8452,24 @@ var TaskModal = class extends import_obsidian6.Modal {
     let scheduled = this.existing?.scheduled ?? "";
     let deadline = this.existing?.deadline ?? "";
     let tags = (this.existing?.tags ?? []).join(", ");
-    new import_obsidian6.Setting(this.contentEl).setName(t("task.title")).addText((text) => text.setValue(title).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("task.title")).addText((text) => text.setValue(title).onChange((value) => {
       title = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("task.priority")).addText((text) => text.setPlaceholder(t("task.priorityPlaceholder")).setValue(priority).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("task.priority")).addText((text) => text.setPlaceholder(t("task.priorityPlaceholder")).setValue(priority).onChange((value) => {
       priority = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("task.scheduled")).addText((text) => text.setPlaceholder(t("task.datePlaceholder")).setValue(scheduled).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("task.scheduled")).addText((text) => text.setPlaceholder(t("task.datePlaceholder")).setValue(scheduled).onChange((value) => {
       scheduled = value.trim();
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("task.deadline")).addText((text) => text.setPlaceholder(t("task.datePlaceholder")).setValue(deadline).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("task.deadline")).addText((text) => text.setPlaceholder(t("task.datePlaceholder")).setValue(deadline).onChange((value) => {
       deadline = value.trim();
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("task.tags")).addText((text) => text.setPlaceholder(t("task.tagsPlaceholder")).setValue(tags).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("task.tags")).addText((text) => text.setPlaceholder(t("task.tagsPlaceholder")).setValue(tags).onChange((value) => {
       tags = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).addButton((button) => button.setButtonText(t("common.save")).setCta().onClick(async () => {
+    new import_obsidian7.Setting(this.contentEl).addButton((button) => button.setButtonText(t("common.save")).setCta().onClick(async () => {
       if (!title.trim()) {
-        new import_obsidian6.Notice(t("task.titleRequired"));
+        new import_obsidian7.Notice(t("task.titleRequired"));
         return;
       }
       await this.submit({
@@ -8483,7 +8486,7 @@ var TaskModal = class extends import_obsidian6.Modal {
     this.contentEl.empty();
   }
 };
-var CheckinModal = class extends import_obsidian6.Modal {
+var CheckinModal = class extends import_obsidian7.Modal {
   constructor(app, existing, submit) {
     super(app);
     this.existing = existing;
@@ -8493,15 +8496,15 @@ var CheckinModal = class extends import_obsidian6.Modal {
     this.titleEl.setText(this.existing ? t("checkin.editTitle") : t("checkin.newTitle"));
     let title = this.existing?.title ?? "";
     let description = this.existing?.description ?? "";
-    new import_obsidian6.Setting(this.contentEl).setName(t("checkin.title")).addText((text) => text.setValue(title).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("checkin.title")).addText((text) => text.setValue(title).onChange((value) => {
       title = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("checkin.description")).addText((text) => text.setValue(description).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("checkin.description")).addText((text) => text.setValue(description).onChange((value) => {
       description = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).addButton((button) => button.setButtonText(t("common.save")).setCta().onClick(async () => {
+    new import_obsidian7.Setting(this.contentEl).addButton((button) => button.setButtonText(t("common.save")).setCta().onClick(async () => {
       if (!title.trim()) {
-        new import_obsidian6.Notice(t("checkin.titleRequired"));
+        new import_obsidian7.Notice(t("checkin.titleRequired"));
         return;
       }
       await this.submit(title.trim(), description.trim());
@@ -8512,7 +8515,7 @@ var CheckinModal = class extends import_obsidian6.Modal {
     this.contentEl.empty();
   }
 };
-var AccountModal = class extends import_obsidian6.Modal {
+var AccountModal = class extends import_obsidian7.Modal {
   constructor(app, existing, submit) {
     super(app);
     this.existing = existing;
@@ -8524,26 +8527,26 @@ var AccountModal = class extends import_obsidian6.Modal {
     let amount = this.existing ? formatAmount(this.existing.amountCents) : "";
     let category = this.existing?.category ?? "";
     let note = this.existing?.note ?? "";
-    new import_obsidian6.Setting(this.contentEl).setName(t("account.date")).addText((text) => text.setPlaceholder(t("task.datePlaceholder")).setValue(date).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("account.date")).addText((text) => text.setPlaceholder(t("task.datePlaceholder")).setValue(date).onChange((value) => {
       date = value.trim();
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("account.amountLabel")).addText((text) => text.setPlaceholder("12.50").setValue(amount).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("account.amountLabel")).addText((text) => text.setPlaceholder("12.50").setValue(amount).onChange((value) => {
       amount = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("account.category")).addText((text) => text.setPlaceholder("food").setValue(category).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("account.category")).addText((text) => text.setPlaceholder("food").setValue(category).onChange((value) => {
       category = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).setName(t("account.note")).addText((text) => text.setValue(note).onChange((value) => {
+    new import_obsidian7.Setting(this.contentEl).setName(t("account.note")).addText((text) => text.setValue(note).onChange((value) => {
       note = value;
     }));
-    new import_obsidian6.Setting(this.contentEl).addButton((button) => button.setButtonText(t("common.save")).setCta().onClick(async () => {
+    new import_obsidian7.Setting(this.contentEl).addButton((button) => button.setButtonText(t("common.save")).setCta().onClick(async () => {
       const value = Number(amount);
       if (!Number.isFinite(value) || value <= 0) {
-        new import_obsidian6.Notice(t("account.amountRequired"));
+        new import_obsidian7.Notice(t("account.amountRequired"));
         return;
       }
       if (!validDate(date)) {
-        new import_obsidian6.Notice(t("account.dateRequired"));
+        new import_obsidian7.Notice(t("account.dateRequired"));
         return;
       }
       await this.submit({ date: date.trim(), amount: value, category: category.trim(), note: note.trim().slice(0, 200) });
@@ -8557,7 +8560,7 @@ var AccountModal = class extends import_obsidian6.Modal {
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : void 0;
 }
-var ConfirmModal = class extends import_obsidian6.Modal {
+var ConfirmModal = class extends import_obsidian7.Modal {
   constructor(app, message, resolve) {
     super(app);
     this.message = message;
@@ -8567,7 +8570,7 @@ var ConfirmModal = class extends import_obsidian6.Modal {
   onOpen() {
     this.titleEl.setText(t("common.delete"));
     this.contentEl.createEl("p", { text: this.message });
-    new import_obsidian6.Setting(this.contentEl).addButton(
+    new import_obsidian7.Setting(this.contentEl).addButton(
       (button) => button.setButtonText(t("common.close")).onClick(() => this.finish(false))
     ).addButton(
       (button) => markDestructive(button.setButtonText(t("common.delete"))).setCta().onClick(() => this.finish(true))
@@ -8949,7 +8952,7 @@ var FlareAccountView = class extends FlareView {
 };
 
 // main.ts
-var FlareInsPlugin = class extends import_obsidian7.Plugin {
+var FlareInsPlugin = class extends import_obsidian8.Plugin {
   statusListeners = /* @__PURE__ */ new Set();
   log = new PluginLog(
     () => this.vaultRoot(),
@@ -8996,14 +8999,16 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
   }
   async onload() {
     this.disposed = false;
-    if (typeof import_obsidian7.getLanguage === "function") setLanguage((0, import_obsidian7.getLanguage)());
+    if ((0, import_obsidian8.requireApiVersion)("1.8.7")) {
+      setLanguage((0, import_obsidian8.getLanguage)());
+    }
     this.status = t("status.idle");
     await this.settingsStore.load();
     this.addSettingTab(new FlareInsSettingTab(this, this));
     this.registerView(TASKS_VIEW_TYPE, (leaf) => new FlareTasksView(leaf));
     this.registerView(CHECKINS_VIEW_TYPE, (leaf) => new FlareCheckinsView(leaf));
     this.registerView(ACCOUNT_VIEW_TYPE, (leaf) => new FlareAccountView(leaf));
-    (0, import_obsidian7.addIcon)(
+    (0, import_obsidian8.addIcon)(
       "flareins-letter-f",
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="currentColor" d="M28 12h48v14H44v17h27v14H44v31H28z"/></svg>'
     );
@@ -9140,12 +9145,12 @@ var FlareInsPlugin = class extends import_obsidian7.Plugin {
   reportError(action, error) {
     const message = String(error.message ?? error);
     this.updateStatus(t("status.stoppedReason", { reason: message }));
-    new import_obsidian7.Notice(t("error.failedTo", { action, message }));
+    new import_obsidian8.Notice(t("error.failedTo", { action, message }));
     console.warn(`FlareIns: failed to ${action}`, error);
   }
   reportSettingsError(error) {
     console.warn("FlareIns: failed to save settings", error);
-    new import_obsidian7.Notice(t("error.saveSettings", { message: String(error.message ?? error) }));
+    new import_obsidian8.Notice(t("error.saveSettings", { message: String(error.message ?? error) }));
   }
   vaultRoot() {
     return this.app.vault.adapter.getBasePath?.();
