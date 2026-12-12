@@ -30,9 +30,13 @@ export class FlareInsSettingTab extends PluginSettingTab {
     super(host.app, plugin);
   }
 
-  // Obsidian 1.13+ uses getSettingDefinitions; this override remains the
-  // rendering path for the plugin's 1.7.2 minimum version.
+  // Obsidian 1.13+ renders getSettingDefinitions; this override is only the
+  // legacy entry point kept for the plugin's 1.7.2 minimum version.
   display(): void {
+    this.render();
+  }
+
+  private render(): void {
     this.removeStatusListener?.();
     this.removeStatusListener = undefined;
     this.containerEl.empty();
@@ -262,7 +266,8 @@ export class FlareInsSettingTab extends PluginSettingTab {
       updatable.update.call(this);
       return;
     }
-    // Older Obsidian versions only expose the imperative display() method.
-    this.display();
+    // Older Obsidian versions have no update(); rebuild the same rows directly
+    // instead of going through the deprecated entry point.
+    this.render();
   }
 }

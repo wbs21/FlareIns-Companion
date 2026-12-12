@@ -2765,9 +2765,12 @@ var FlareInsSettingTab = class extends import_obsidian2.PluginSettingTab {
     this.host = host;
   }
   removeStatusListener;
-  // Obsidian 1.13+ uses getSettingDefinitions; this override remains the
-  // rendering path for the plugin's 1.7.2 minimum version.
+  // Obsidian 1.13+ renders getSettingDefinitions; this override is only the
+  // legacy entry point kept for the plugin's 1.7.2 minimum version.
   display() {
+    this.render();
+  }
+  render() {
     this.removeStatusListener?.();
     this.removeStatusListener = void 0;
     this.containerEl.empty();
@@ -2963,7 +2966,7 @@ var FlareInsSettingTab = class extends import_obsidian2.PluginSettingTab {
       updatable.update.call(this);
       return;
     }
-    this.display();
+    this.render();
   }
 };
 
