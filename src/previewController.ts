@@ -8,13 +8,25 @@ export interface PreviewGenerator {
   delete(filePath: string): Promise<void>;
 }
 
+/** Timer surface for debouncing, so the queue can run outside a DOM. */
+export interface PreviewTimers {
+  set(callback: () => void, delayMs: number): number;
+  clear(handle: number): void;
+}
+
+const windowTimers: PreviewTimers = {
+  set: (callback, delayMs) => window.setTimeout(callback, delayMs),
+  clear: (handle) => window.clearTimeout(handle),
+};
+
 export interface PreviewControllerOptions {
   app: App;
   vaultRoot?: string;
   enabled: () => boolean;
   debounceMs?: number;
-  /** Optional injection point; production constructs a real generator. */
+  /** Optional injection points; production uses the browser timers. */
   generator?: PreviewGenerator;
+  timers?: PreviewTimers;
 }
 
 /**
@@ -23,7 +35,8 @@ export interface PreviewControllerOptions {
  */
 export class PreviewController {
   private readonly generator: PreviewGenerator | null;
-  private readonly timers = new Map<string, number>();
+  private readonly timers: PreviewTimers;
+  private readonly pendingTimers = new Map<string, number>();
   private readonly revisions = new Map<string, number>();
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
@@ -34,6 +47,7 @@ export class PreviewController {
       ? new ExcalidrawPreviewGenerator(options.vaultRoot)
       : null);
     this.debounceMs = options.debounceMs ?? 500;
+    this.timers = options.timers ?? windowTimers;
   }
 
   get available(): boolean {
@@ -56,25 +70,25 @@ export class PreviewController {
   schedule(filePath: string, immediate = false): void {
     if (this.disposed || !this.options.enabled() || !isExcalidrawPath(filePath)) return;
     this.bumpRevision(filePath);
-    const existing = this.timers.get(filePath);
-    if (existing !== undefined) window.clearTimeout(existing);
+    const existing = this.pendingTimers.get(filePath);
+    if (existing !== undefined) this.timers.clear(existing);
     if (immediate) {
-      this.timers.delete(filePath);
+      this.pendingTimers.delete(filePath);
       this.enqueue(filePath);
       return;
     }
-    this.timers.set(filePath, window.setTimeout(() => {
-      this.timers.delete(filePath);
+    this.pendingTimers.set(filePath, this.timers.set(() => {
+      this.pendingTimers.delete(filePath);
       this.enqueue(filePath);
     }, this.debounceMs));
   }
 
   /** Removes pending work and any generated preview after all earlier writes. */
   delete(filePath: string): void {
-    const existing = this.timers.get(filePath);
+    const existing = this.pendingTimers.get(filePath);
     if (existing !== undefined) {
-      window.clearTimeout(existing);
-      this.timers.delete(filePath);
+      this.timers.clear(existing);
+      this.pendingTimers.delete(filePath);
     }
     this.bumpRevision(filePath);
     const generator = this.generator;
@@ -84,8 +98,8 @@ export class PreviewController {
 
   dispose(): void {
     this.disposed = true;
-    for (const timer of this.timers.values()) window.clearTimeout(timer);
-    this.timers.clear();
+    for (const timer of this.pendingTimers.values()) this.timers.clear(timer);
+    this.pendingTimers.clear();
   }
 
   private bumpRevision(filePath: string): number {

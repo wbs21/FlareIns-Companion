@@ -9,8 +9,29 @@ import { ExcalidrawPreviewGenerator, previewPathFor } from "../src/excalidrawPre
 import { decompressFromBase64Bounded } from "../src/boundedLz.js";
 import {
   type PreviewGenerator,
+  type PreviewTimers,
   PreviewController,
 } from "../src/previewController.js";
+
+/** Node timers behind the controller's injectable timer surface. */
+function nodeTimers(): PreviewTimers {
+  const handles = new Map<number, ReturnType<typeof setTimeout>>();
+  let nextHandle = 1;
+  return {
+    set: (callback, delayMs) => {
+      const handle = nextHandle++;
+      handles.set(handle, scheduleTimeout(callback, delayMs));
+      return handle;
+    },
+    clear: (handle) => {
+      const timer = handles.get(handle);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        handles.delete(handle);
+      }
+    },
+  };
+}
 
 const vault = fs.mkdtempSync(path.join(os.tmpdir(), "flareins-excalidraw-"));
 const sourcePath = "Excalidraw/preview-test.excalidraw.md";
@@ -104,8 +125,6 @@ const racePreviewAbsolute = path.join(raceVault, racePreview);
 fs.mkdirSync(path.dirname(racePreviewAbsolute), { recursive: true });
 fs.writeFileSync(racePreviewAbsolute, "<svg/>", "utf8");
 
-globalThis.window = globalThis as unknown as Window & typeof globalThis;
-
 let readStartedResolve!: () => void;
 const readStarted = new Promise<void>((resolve) => { readStartedResolve = resolve; });
 let releaseRead!: (content: string) => void;
@@ -142,6 +161,7 @@ const controller = new PreviewController({
   } as unknown as App,
   enabled: () => true,
   generator: spyGenerator,
+  timers: nodeTimers(),
 });
 
 controller.schedule(raceSource, true);
@@ -193,5 +213,39 @@ const generated = fs.existsSync(previewsDir)
 assert.deepEqual(generated, [previewPathFor("Drawings/one.excalidraw.md").replace("attachments/excalidraw-previews/", "")]);
 scanController.dispose();
 fs.rmSync(scanVault, { recursive: true, force: true });
+
+// Repeated edits inside the debounce window collapse into one generation.
+const debouncedPath = "Drawings/one.excalidraw.md";
+const debouncedReads: string[] = [];
+let debouncedGenerations = 0;
+const debounceController = new PreviewController({
+  app: {
+    vault: {
+      adapter: {
+        read: async (filePath: string) => {
+          debouncedReads.push(filePath);
+          return markdown;
+        },
+      },
+    },
+  } as unknown as App,
+  enabled: () => true,
+  debounceMs: 15,
+  timers: nodeTimers(),
+  generator: {
+    generate: async () => {
+      debouncedGenerations++;
+      return "attachments/excalidraw-previews/Drawings/one.svg";
+    },
+    delete: async () => {},
+  },
+});
+debounceController.schedule(debouncedPath);
+debounceController.schedule(debouncedPath);
+debounceController.schedule(debouncedPath);
+await new Promise((resolve) => scheduleTimeout(resolve, 80));
+assert.equal(debouncedGenerations, 1, "debounce must coalesce rapid edits");
+assert.deepEqual(debouncedReads, [debouncedPath]);
+debounceController.dispose();
 
 console.log("Excalidraw SVG preview checks passed");

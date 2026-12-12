@@ -3745,14 +3745,20 @@ function listVaultFiles(root) {
 }
 
 // src/previewController.ts
+var windowTimers = {
+  set: (callback, delayMs) => window.setTimeout(callback, delayMs),
+  clear: (handle) => window.clearTimeout(handle)
+};
 var PreviewController = class {
   constructor(options) {
     this.options = options;
     this.generator = options.generator ?? (options.vaultRoot ? new ExcalidrawPreviewGenerator(options.vaultRoot) : null);
     this.debounceMs = options.debounceMs ?? 500;
+    this.timers = options.timers ?? windowTimers;
   }
   generator;
-  timers = /* @__PURE__ */ new Map();
+  timers;
+  pendingTimers = /* @__PURE__ */ new Map();
   revisions = /* @__PURE__ */ new Map();
   queue = Promise.resolve();
   disposed = false;
@@ -3775,24 +3781,24 @@ var PreviewController = class {
   schedule(filePath, immediate = false) {
     if (this.disposed || !this.options.enabled() || !isExcalidrawPath(filePath)) return;
     this.bumpRevision(filePath);
-    const existing = this.timers.get(filePath);
-    if (existing !== void 0) window.clearTimeout(existing);
+    const existing = this.pendingTimers.get(filePath);
+    if (existing !== void 0) this.timers.clear(existing);
     if (immediate) {
-      this.timers.delete(filePath);
+      this.pendingTimers.delete(filePath);
       this.enqueue(filePath);
       return;
     }
-    this.timers.set(filePath, window.setTimeout(() => {
-      this.timers.delete(filePath);
+    this.pendingTimers.set(filePath, this.timers.set(() => {
+      this.pendingTimers.delete(filePath);
       this.enqueue(filePath);
     }, this.debounceMs));
   }
   /** Removes pending work and any generated preview after all earlier writes. */
   delete(filePath) {
-    const existing = this.timers.get(filePath);
+    const existing = this.pendingTimers.get(filePath);
     if (existing !== void 0) {
-      window.clearTimeout(existing);
-      this.timers.delete(filePath);
+      this.timers.clear(existing);
+      this.pendingTimers.delete(filePath);
     }
     this.bumpRevision(filePath);
     const generator = this.generator;
@@ -3801,8 +3807,8 @@ var PreviewController = class {
   }
   dispose() {
     this.disposed = true;
-    for (const timer of this.timers.values()) window.clearTimeout(timer);
-    this.timers.clear();
+    for (const timer of this.pendingTimers.values()) this.timers.clear(timer);
+    this.pendingTimers.clear();
   }
   bumpRevision(filePath) {
     const revision = (this.revisions.get(filePath) ?? 0) + 1;
