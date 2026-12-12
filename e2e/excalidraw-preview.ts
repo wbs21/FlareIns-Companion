@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { setTimeout as scheduleTimeout } from "node:timers";
+import { clearTimeout as cancelTimeout, setTimeout as scheduleTimeout } from "node:timers";
 import LZString from "lz-string";
 import type { App } from "obsidian";
 import { ExcalidrawPreviewGenerator, previewPathFor } from "../src/excalidrawPreview.js";
@@ -26,7 +26,7 @@ function nodeTimers(): PreviewTimers {
     clear: (handle) => {
       const timer = handles.get(handle);
       if (timer !== undefined) {
-        clearTimeout(timer);
+        cancelTimeout(timer);
         handles.delete(handle);
       }
     },
